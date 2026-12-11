@@ -17,6 +17,9 @@ class SoundEngine {
     this.bgmAudioFallback = null;
     this.bgmTargetVol = 0.22;
     this.sfxTargetVol = 1.45;
+    this.voiceGain = null;
+    this.voiceBuffers = {};
+    this.activeVoiceSource = null;
     this.enabled = true;
     this._unlockBound = false;
   }
@@ -34,6 +37,11 @@ class SoundEngine {
         this.sfxGain.gain.value = this.enabled ? this.sfxTargetVol : 0.0;
         this.sfxGain.connect(comp);
         comp.connect(this.ctx.destination);
+
+        // Dedicated crisp walkie-talkie AI voice bus
+        this.voiceGain = this.ctx.createGain();
+        this.voiceGain.gain.value = this.enabled ? 1.35 : 0.0;
+        this.voiceGain.connect(this.ctx.destination);
 
         // Dedicated Web Audio BGM gain node (works 100% on iOS Safari, WeChat & Android!)
         this.bgmGain = this.ctx.createGain();
@@ -190,6 +198,11 @@ class SoundEngine {
       const now = this.ctx.currentTime;
       this.sfxGain.gain.cancelScheduledValues(now);
       this.sfxGain.gain.setTargetAtTime(flag ? this.sfxTargetVol : 0.0, now, 0.08);
+    }
+    if (this.ctx && this.voiceGain) {
+      const now = this.ctx.currentTime;
+      this.voiceGain.gain.cancelScheduledValues(now);
+      this.voiceGain.gain.setTargetAtTime(flag ? 1.35 : 0.0, now, 0.08);
     }
     if (this.ctx && this.bgmGain) {
       const now = this.ctx.currentTime;
@@ -702,6 +715,133 @@ class SoundEngine {
     this._tone(880, 0.45, 'sine', 0.06, 0.45, 580);
     this._tone(580, 0.45, 'sine', 0.05, 0.9, 880);
     this._tone(880, 0.45, 'sine', 0.04, 1.35, 580);
+  }
+
+  // Material-matched inventory tool selection Foley
+  playItemSelect(itemId) {
+    if (!this.enabled) return;
+    if (['prescription_note', 'xray_a', 'xray_b', 'linmo_dossier', 'biohazard_barcode'].includes(itemId)) {
+      this._noise(0.11, 2400, 0.075, 0, 1.4, 3400);
+      return;
+    }
+    if (['alcohol_bottle', 'sleeping_pills', 'red_filter'].includes(itemId)) {
+      this._tone(1980, 0.07, 'sine', 0.08, 0, 1820);
+      this._tone(2740, 0.05, 'sine', 0.045, 0.03);
+      return;
+    }
+    if (['mortar_pestle'].includes(itemId)) {
+      this._tone(1120, 0.08, 'triangle', 0.09, 0, 960);
+      return;
+    }
+    if (['low_keycard', 'high_keycard', 'admin_keycard'].includes(itemId)) {
+      this._noise(0.06, 3600, 0.08, 0, 2.2);
+      this._tone(1420, 0.035, 'triangle', 0.07, 0.02);
+      return;
+    }
+    if (['walkie_talkie'].includes(itemId)) {
+      this._tone(960, 0.04, 'square', 0.045, 0);
+      this._noise(0.07, 2600, 0.05, 0.03, 2.0);
+      return;
+    }
+    if (['metal_hanger', 'bent_wire', 'metal_washer', 'key_307', 'stethoscope', 'uv_spray', 'liquid_nitrogen', 'bolt_cutters'].includes(itemId)) {
+      this._tone(1620, 0.06, 'triangle', 0.085, 0, 1180);
+      this._tone(2460, 0.045, 'sine', 0.045, 0.02);
+      return;
+    }
+    // Soft/fabric/tube/tape/powder
+    this._noise(0.1, 1300, 0.065, 0, 1.2, 2100);
+    this._tone(420, 0.04, 'sine', 0.045, 0.02);
+  }
+
+  // Hooked wire pole reaching through metal transom grate & catching brass key
+  playHookPoleReach() {
+    this._noise(0.22, 2400, 0.09, 0, 2.4, 3400);
+    this._tone(920, 0.08, 'triangle', 0.09, 0.08, 1280);
+    this._tone(2480, 0.09, 'sine', 0.11, 0.26, 2120);
+    this._tone(3120, 0.09, 'sine', 0.09, 0.34, 2860);
+  }
+
+  // Cold steel stethoscope chestpiece placed firmly onto iron safe door
+  playStethoscopePlace() {
+    this._noise(0.14, 950, 0.07, 0, 1.3);
+    this._tone(240, 0.09, 'sine', 0.14, 0.1, 120);
+    this._tone(840, 0.06, 'triangle', 0.09, 0.12);
+  }
+
+  // Brass optical lens ring snapping cleanly into place
+  playLensSnap() {
+    this._tone(1820, 0.05, 'triangle', 0.1, 0, 2340);
+    this._tone(3180, 0.08, 'sine', 0.08, 0.04, 2800);
+    this._noise(0.05, 3400, 0.06, 0.02, 2.5);
+  }
+
+  // Heavy bolt-cutter jaws clanking fruitlessly against unfrozen hardened padlock
+  playCutterClang() {
+    this._tone(1180, 0.09, 'square', 0.07, 0, 520);
+    this._tone(1740, 0.08, 'triangle', 0.12, 0.02, 1120);
+    this._noise(0.1, 2800, 0.11, 0.01, 2.0);
+  }
+
+  // Stop any active AI walkie-talkie transmission cleanly
+  stopRadioVoice() {
+    if (this.activeVoiceSource) {
+      try { this.activeVoiceSource.stop(); } catch (_) {}
+      this.activeVoiceSource = null;
+    }
+  }
+
+  // Play AI-synthesized UHF walkie-talkie voice clip through Web Audio API (100% iOS/WeChat compatible!)
+  async playRadioVoice(clipId) {
+    if (!this.enabled || !clipId) return;
+    if (!this.ctx) this.init();
+    if (this.ctx && this.ctx.state === 'suspended') {
+      try { await this.ctx.resume(); } catch (_) {}
+    }
+
+    this.stopRadioVoice();
+    this.playRadioSquelch();
+
+    if (!this.ctx || !this.voiceGain) return;
+    try {
+      let buf = this.voiceBuffers[clipId];
+      if (!buf) {
+        const res = await fetch(`assets/audio/${clipId}.mp3`);
+        if (!res.ok) return;
+        const arr = await res.arrayBuffer();
+        buf = await new Promise((resolve) => {
+          try {
+            const p = this.ctx.decodeAudioData(arr.slice(0), resolve, () => resolve(null));
+            if (p && typeof p.then === 'function') p.then(resolve).catch(() => resolve(null));
+          } catch (_) {
+            resolve(null);
+          }
+        });
+        if (!buf) return;
+        this.voiceBuffers[clipId] = buf;
+      }
+
+      if (!this.enabled) return;
+      this.stopRadioVoice();
+      this.duckBgm(true);
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.voiceGain);
+      src.onended = () => {
+        if (this.activeVoiceSource === src) {
+          this.activeVoiceSource = null;
+          // Crisp handheld walkie-talkie closing roger-squelch!
+          this._noise(0.11, 2800, 0.055, 0, 2.6, 1700);
+          this._tone(1040, 0.055, 'sine', 0.05, 0.04);
+          this.duckBgm(false);
+        }
+      };
+      // Slight 220ms delay so opening PTT squelch finishes cleanly before voice starts
+      src.start(this.ctx.currentTime + 0.22);
+      this.activeVoiceSource = src;
+    } catch (_) {
+      this.duckBgm(false);
+    }
   }
 }
 

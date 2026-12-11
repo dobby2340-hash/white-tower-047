@@ -17,17 +17,20 @@ export function openPinKeypadModal({ title, subtitle, hintText, expectedPin, ope
       title,
       `
       <div class="terminal-shell">
-        <div class="terminal-header">
-          <span>${subtitle}</span>
-          <span>4-DIGIT PIN</span>
-        </div>
-        ${hintText ? `<div class="sticky-hint">${hintText}</div>` : ''}
-        <div id="generic-pin-disp" class="pin-display">${masked}</div>
-        <div id="generic-pin-err" style="text-align:center;min-height:18px;font-size:12px;margin-bottom:10px;color:#e66b73;">${err}</div>
-        <div class="keypad-grid">
-          ${['1','2','3','4','5','6','7','8','9','C','0','OK']
-            .map((k) => `<button class="key-btn gen-key" data-gkey="${k}">${k}</button>`)
-            .join('')}
+        <div class="crt-screen-inner">
+          <div class="terminal-header">
+            <span>${subtitle}</span>
+            <span>4-DIGIT PIN</span>
+          </div>
+          <div class="crt-prompt-line">C:\\WT_LOCK&gt; VERIFY_PIN<span class="crt-cursor"></span></div>
+          ${hintText ? `<div class="sticky-hint">${hintText}</div>` : ''}
+          <div id="generic-pin-disp" class="pin-display">${masked}</div>
+          <div id="generic-pin-err" style="text-align:center;min-height:18px;font-size:12px;margin-bottom:10px;color:#e66b73;">${err}</div>
+          <div class="keypad-grid">
+            ${['1','2','3','4','5','6','7','8','9','C','0','OK']
+              .map((k) => `<button class="key-btn gen-key" data-gkey="${k}">${k}</button>`)
+              .join('')}
+          </div>
         </div>
       </div>
       `
@@ -673,37 +676,40 @@ export function openWristbandSpoofModal({ hasAdminKey, hasBioBarcode, alreadySpo
       '2F 检验化验室 · 电子手环写入终端',
       `
       <div class="terminal-shell">
-        <div class="terminal-header">
-          <span>WRISTBAND ENCODER v2.9</span>
-          <span>${alreadySpoofed ? 'REWRITTEN' : cardInserted ? 'ADMIN OVERRIDE' : 'LOCKED'}</span>
-        </div>
-        <div class="term-panel">
-          <div><strong>[ 感应区手环：NO.047 ]</strong></div>
-          <div style="margin:6px 0 10px;">
-            当前状态：${alreadySpoofed
-              ? '<span style="color:#f5c95d;font-weight:bold;">☣ 报废：烈性病原体污染（自动转运 B1）</span>'
-              : '<span class="term-danger">特级供体（Rh阴性）· 禁止通过行政闸机</span>'}<br/>
-            关联溯源：<span style="color:#f3cf7a;">原内部员工工号 A-0█（已由沈院长权限注销封存）</span><br/>
-            自动协议：凡绑定「烈性污染报废」条码者，B1 污物隔离升降机自动放行并驱离安保。
+        <div class="crt-screen-inner">
+          <div class="terminal-header">
+            <span>WRISTBAND ENCODER v2.9</span>
+            <span>${alreadySpoofed ? 'REWRITTEN' : cardInserted ? 'ADMIN OVERRIDE' : 'LOCKED'}</span>
           </div>
+          <div class="crt-prompt-line">C:\\WT_LAB&gt; RFID_WRITER --TARGET=NO.047<span class="crt-cursor"></span></div>
+          <div class="term-panel">
+            <div><strong>[ 感应区手环：NO.047 ]</strong></div>
+            <div style="margin:6px 0 10px;">
+              当前状态：${alreadySpoofed
+                ? '<span style="color:#f5c95d;font-weight:bold;">☣ 报废：烈性病原体污染（自动转运 B1）</span>'
+                : '<span class="term-danger">特级供体（Rh阴性）· 禁止通过行政闸机</span>'}<br/>
+              关联溯源：<span style="color:#f3cf7a;">原内部员工工号 A-0█（已由沈院长权限注销封存）</span><br/>
+              自动协议：凡绑定「烈性污染报废」条码者，B1 污物隔离升降机自动放行并驱离安保。
+            </div>
 
-          ${!alreadySpoofed ? `
-          <div class="spoof-slots">
-            <button id="btn-spoof-card" class="breaker-row ${cardInserted ? 'is-on' : ''}" ${!hasAdminKey || cardInserted ? 'disabled' : ''}>
-              <span>① 管理员密钥卡</span>
-              <span class="breaker-switch">${cardInserted ? '已认证' : hasAdminKey ? '点击插入' : '缺失'}</span>
-            </button>
-            <button id="btn-spoof-bar" class="breaker-row ${barcodeScanned ? 'is-on' : ''}" ${!hasBioBarcode || barcodeScanned ? 'disabled' : ''}>
-              <span>② 污染血样条码</span>
-              <span class="breaker-switch">${barcodeScanned ? '已扫描' : hasBioBarcode ? '点击绑定' : '缺失'}</span>
-            </button>
+            ${!alreadySpoofed ? `
+            <div class="spoof-slots">
+              <button id="btn-spoof-card" class="breaker-row ${cardInserted ? 'is-on' : ''}" ${!hasAdminKey || cardInserted ? 'disabled' : ''}>
+                <span>① 管理员密钥卡</span>
+                <span class="breaker-switch">${cardInserted ? '已认证' : hasAdminKey ? '点击插入' : '缺失'}</span>
+              </button>
+              <button id="btn-spoof-bar" class="breaker-row ${barcodeScanned ? 'is-on' : ''}" ${!hasBioBarcode || barcodeScanned ? 'disabled' : ''}>
+                <span>② 污染血样条码</span>
+                <span class="breaker-switch">${barcodeScanned ? '已扫描' : hasBioBarcode ? '点击绑定' : '缺失'}</span>
+              </button>
+            </div>
+            ` : `<p style="color:#85d9b8;margin-top:8px;">✓ 手环数据已成功篡改！现在只需在配电间给 C 路（B1 污物隔离升降机）通电，即可从行政走廊右侧直达 B1！</p>`}
           </div>
-          ` : `<p style="color:#85d9b8;margin-top:8px;">✓ 手环数据已成功篡改！现在只需在配电间给 C 路（B1 污物隔离升降机）通电，即可从行政走廊右侧直达 B1！</p>`}
+          ${canWrite ? `
+            <div class="wb-footer-actions" style="margin-top:12px;">
+              <button id="btn-spoof-exec" class="btn-dossier-primary" style="width:100%;font-size:14px;">执行覆写 · 将手环改写为「高危污染报废」</button>
+            </div>` : ''}
         </div>
-        ${canWrite ? `
-          <div class="wb-footer-actions" style="margin-top:12px;">
-            <button id="btn-spoof-exec" class="btn-dossier-primary" style="width:100%;font-size:14px;">执行覆写 · 将手环改写为「高危污染报废」</button>
-          </div>` : ''}
       </div>
       `
     );
@@ -750,47 +756,50 @@ export function openChamberConsoleModal({
   openModal(
     'B1 禁闭隔离舱 · 主控面板',
     `
-    <div class="terminal-shell" style="border-color:${zhouExposed ? '#8a323a' : '#2a5a66'};">
-      <div class="terminal-header" style="border-color:${zhouExposed ? '#5e2228' : '#1f444d'};">
-        <span>CHAMBER-01 // ONE-WAY GLASS</span>
-        <span>${alarmTriggered ? 'LOCKDOWN + ALARM' : zhouExposed ? 'ID: 周明远' : 'SEALED'}</span>
-      </div>
-      <div class="term-panel">
-        ${alarmTriggered ? `
-          <div style="color:#f5c96b;font-weight:bold;margin-bottom:6px;">⚠ 高危逃逸声光警报已触发！</div>
-          <p style="font-size:12.5px;line-height:1.7;">
-            隔离舱已被物理死锁，红灯在周明远扭曲的脸上狂闪。守在 B1 货运码头的两名武装守卫已端枪朝手术室方向狂奔而来——趁现在从右侧应急侧门脱身！
-          </p>
-        ` : zhouExposed ? `
-          <div style="color:#ff8a92;font-weight:bold;margin-bottom:6px;">[ 650nm 红光穿透确认：原外科主任 · 周明远 ]</div>
-          <p style="font-size:12.5px;line-height:1.7;margin-bottom:12px;">
-            撕下伪装的周明远正拍打玻璃阴冷地笑着：“林医生，别傻站着了！外头码头有两个拿枪的守卫，只有我知道暗道——快按蓝色键放我出去！”<br/>
-            <span style="color:#c9a25e;">（沈院长的绝密附页曾严厉警告：此人极度狡猾，绝不可为其解锁！）</span>
-          </p>
-          <div class="spoof-slots">
-            <button id="btn-chamber-alarm" class="btn-dossier-primary" style="width:100%;font-size:13.5px;padding:11px 14px;">
-              锁死隔离舱 · 拉响「高危逃逸警报」引开码头守卫
-            </button>
-            <button id="btn-chamber-release" class="btn-dossier-secondary" style="width:100%;font-size:12.5px;padding:9px 14px;border-color:#7a383e;color:#e69ca2;">
-              按下蓝色释放键（冒险放周明远出来）
-            </button>
-          </div>
-        ` : `
-          <div style="color:#8ed4e0;font-weight:bold;margin-bottom:6px;">[ 舱内呼救：自称 019 号病友 ]</div>
-          <p style="font-size:12.5px;line-height:1.7;margin-bottom:12px;">
-            单向黑镜玻璃后只有一个模糊晃动的人影，对讲机里传来焦急的催促：<br/>
-            <em>“林默——不对，047号！快按蓝色释放键救我出去，沈院长的人马上就下来了！”</em><br/>
-            <span style="color:#e6b96e;">……等等，他刚才脱口而出叫了我的真名！在看清玻璃后到底是谁之前，真的要按释放键吗？</span>
-          </p>
-          <div class="spoof-slots">
-            <button id="btn-chamber-wait" class="btn-dossier-primary" style="width:100%;font-size:13.5px;padding:10px 14px;">
-              暂不解锁（先想办法看穿单向玻璃）
-            </button>
-            <button id="btn-chamber-release" class="btn-dossier-secondary" style="width:100%;font-size:12.5px;padding:9px 14px;border-color:#7a383e;color:#e69ca2;">
-              直接按下蓝色释放键打开隔离舱
-            </button>
-          </div>
-        `}
+    <div class="terminal-shell" style="border-color:${zhouExposed ? '#6e3238' : '#394447'};">
+      <div class="crt-screen-inner">
+        <div class="terminal-header" style="border-color:${zhouExposed ? '#782a32' : 'rgba(72,168,136,0.4)'};">
+          <span>CHAMBER-01 // ONE-WAY GLASS</span>
+          <span>${alarmTriggered ? 'LOCKDOWN + ALARM' : zhouExposed ? 'ID: 周明远' : 'SEALED'}</span>
+        </div>
+        <div class="crt-prompt-line">C:\\WT_B1&gt; CHAMBER_CTRL --STATUS<span class="crt-cursor"></span></div>
+        <div class="term-panel">
+          ${alarmTriggered ? `
+            <div style="color:#f5c96b;font-weight:bold;margin-bottom:6px;">⚠ 高危逃逸声光警报已触发！</div>
+            <p style="font-size:12.5px;line-height:1.7;">
+              隔离舱已被物理死锁，红灯在周明远扭曲的脸上狂闪。守在 B1 货运码头的两名武装守卫已端枪朝手术室方向狂奔而来——趁现在从右侧应急侧门脱身！
+            </p>
+          ` : zhouExposed ? `
+            <div style="color:#ff8a92;font-weight:bold;margin-bottom:6px;">[ 650nm 红光穿透确认：原外科主任 · 周明远 ]</div>
+            <p style="font-size:12.5px;line-height:1.7;margin-bottom:12px;">
+              撕下伪装的周明远正拍打玻璃阴冷地笑着：“林医生，别傻站着了！外头码头有两个拿枪的守卫，只有我知道暗道——快按蓝色键放我出去！”<br/>
+              <span style="color:#c9a25e;">（沈院长的绝密附页曾严厉警告：此人极度狡猾，绝不可为其解锁！）</span>
+            </p>
+            <div class="spoof-slots">
+              <button id="btn-chamber-alarm" class="btn-dossier-primary" style="width:100%;font-size:13.5px;padding:11px 14px;">
+                锁死隔离舱 · 拉响「高危逃逸警报」引开码头守卫
+              </button>
+              <button id="btn-chamber-release" class="btn-dossier-secondary" style="width:100%;font-size:12.5px;padding:9px 14px;border-color:#7a383e;color:#e69ca2;">
+                按下蓝色释放键（冒险放周明远出来）
+              </button>
+            </div>
+          ` : `
+            <div style="color:#8ed4e0;font-weight:bold;margin-bottom:6px;">[ 舱内呼救：自称 019 号病友 ]</div>
+            <p style="font-size:12.5px;line-height:1.7;margin-bottom:12px;">
+              单向黑镜玻璃后只有一个模糊晃动的人影，对讲机里传来焦急的催促：<br/>
+              <em>“林默——不对，047号！快按蓝色释放键救我出去，沈院长的人马上就下来了！”</em><br/>
+              <span style="color:#e6b96e;">……等等，他刚才脱口而出叫了我的真名！在看清玻璃后到底是谁之前，真的要按释放键吗？</span>
+            </p>
+            <div class="spoof-slots">
+              <button id="btn-chamber-wait" class="btn-dossier-primary" style="width:100%;font-size:13.5px;padding:10px 14px;">
+                暂不解锁（先想办法看穿单向玻璃）
+              </button>
+              <button id="btn-chamber-release" class="btn-dossier-secondary" style="width:100%;font-size:12.5px;padding:9px 14px;border-color:#7a383e;color:#e69ca2;">
+                直接按下蓝色释放键打开隔离舱
+              </button>
+            </div>
+          `}
+        </div>
       </div>
     </div>
     `
@@ -845,34 +854,37 @@ export function openEvidenceUploadModal({
       'B1 货运码头 · 紧急加密卫星通信站',
       `
       <div class="terminal-shell">
-        <div class="terminal-header">
-          <span>SAT-UPLINK // ENCRYPTED CHANNEL</span>
-          <span>${alreadyUploaded ? 'SENT 100%' : `${total} / 5 READY`}</span>
-        </div>
-        <div class="term-panel">
-          <div style="margin-bottom:8px;"><strong>[ 待传输核心罪证清单（${total} / 5） ]</strong></div>
-          ${rows}
-          ${uploading ? `
-            <div style="margin-top:12px;color:#f5cd70;">正在通过加密卫星链路同步发送至警方与各大媒体…… ${pct}%</div>
-            <div style="height:6px;background:#0a1f1a;border:1px solid #2b6b59;margin-top:6px;">
-              <div style="height:100%;width:${pct}%;background:#6ae8c0;transition:width 0.25s;"></div>
-            </div>
-          ` : alreadyUploaded ? `
-            <p style="color:#85e6c4;margin-top:12px;font-weight:bold;">
-              ✓ 全部 5 份核心铁证已加密同步回传至专案组与新闻网！现在立刻冲出开启的货运总门迎接破晓！
-            </p>
-          ` : fullSet ? `
-            <div class="wb-footer-actions" style="margin-top:12px;">
-              <button id="btn-sat-upload" class="btn-dossier-primary" style="width:100%;font-size:14px;">
-                上传全部 5 份核心铁证 · 彻底曝光白塔
-              </button>
-            </div>
-          ` : `
-            <p style="color:#e6b273;margin-top:12px;font-size:12px;line-height:1.65;">
-              ⚠ 当前证据链尚缺 <strong>${5 - total}</strong> 份核心罪证（集齐全部 5 份方可触发全网联查锁定白塔）。<br/>
-              你可以先返回搜集遗漏证据，也可以直接打开货运总门独自逃生。
-            </p>
-          `}
+        <div class="crt-screen-inner">
+          <div class="terminal-header">
+            <span>SAT-UPLINK // ENCRYPTED CHANNEL</span>
+            <span>${alreadyUploaded ? 'SENT 100%' : `${total} / 5 READY`}</span>
+          </div>
+          <div class="crt-prompt-line">C:\\WT_DOCK&gt; SAT_SEND --ENCRYPT=AES256<span class="crt-cursor"></span></div>
+          <div class="term-panel">
+            <div style="margin-bottom:8px;"><strong>[ 待传输核心罪证清单（${total} / 5） ]</strong></div>
+            ${rows}
+            ${uploading ? `
+              <div style="margin-top:12px;color:#f5cd70;">正在通过加密卫星链路同步发送至警方与各大媒体…… ${pct}%</div>
+              <div style="height:6px;background:#0a1f1a;border:1px solid #2b6b59;margin-top:6px;">
+                <div style="height:100%;width:${pct}%;background:#6ae8c0;transition:width 0.25s;"></div>
+              </div>
+            ` : alreadyUploaded ? `
+              <p style="color:#85e6c4;margin-top:12px;font-weight:bold;">
+                ✓ 全部 5 份核心铁证已加密同步回传至专案组与新闻网！现在立刻冲出开启的货运总门迎接破晓！
+              </p>
+            ` : fullSet ? `
+              <div class="wb-footer-actions" style="margin-top:12px;">
+                <button id="btn-sat-upload" class="btn-dossier-primary" style="width:100%;font-size:14px;">
+                  上传全部 5 份核心铁证 · 彻底曝光白塔
+                </button>
+              </div>
+            ` : `
+              <p style="color:#e6b273;margin-top:12px;font-size:12px;line-height:1.65;">
+                ⚠ 当前证据链尚缺 <strong>${5 - total}</strong> 份核心罪证（集齐全部 5 份方可触发全网联查锁定白塔）。<br/>
+                你可以先返回搜集遗漏证据，也可以直接打开货运总门独自逃生。
+              </p>
+            `}
+          </div>
         </div>
       </div>
       `

@@ -491,15 +491,17 @@ function renderInventory() {
 }
 
 function onInventorySlotClick(itemId) {
-  sound.playClick();
   if (state.combineMode && state.selectedItem && state.selectedItem !== itemId) {
+    sound.playItemSelect(itemId);
     attemptCombine(state.selectedItem, itemId);
     return;
   }
   if (state.selectedItem === itemId) {
+    sound.playClick();
     state.selectedItem = null;
     state.combineMode = false;
   } else {
+    sound.playItemSelect(itemId);
     state.selectedItem = itemId;
     state.combineMode = false;
     say(`已手持【${ITEMS[itemId].name}】。点击画面使用它，或点下方「检视/拆分」「组合」。`);
@@ -633,17 +635,17 @@ function handleSpotClick(spot) {
     case 'transom_key':
       if (held === 'hook_pole') {
         f.tookKey307 = true;
-        sound.playKeyJingle();
+        sound.playHookPoleReach();
         removeItem('hook_pole');
         addItem('key_307');
         state.selectedItem = 'key_307';
         say('稳住呼吸……成了！【带钩长杆】稳稳勾住了挂环，你拿到了【307应急钥匙】！');
         renderAll();
       } else if (held === 'bent_wire') {
-        sound.playVentRattle();
+        sound.playMetal();
         say('这截【细铁丝】太短，还差了大半臂的距离。');
       } else if (held === 'iv_tube') {
-        sound.playVentRattle();
+        sound.playIvTube(false);
         say('光靠软管勾不住钥匙环。');
       } else {
         sound.playVentRattle();
@@ -798,7 +800,7 @@ function handleSpotClick(spot) {
         }
       } else if (!f.tookRadio) {
         f.tookRadio = true;
-        sound.playRadioSquelch();
+        sound.playRadioVoice('radio_01_r03_first');
         addItem('walkie_talkie');
         addClue('019号（对讲机）', '3 号频道里有个自称被困在下层的声音，提到护士站的护工绝不会轻易离开岗位，除非病房呼叫系统出了大动静。');
         say(
@@ -992,7 +994,8 @@ function handleSpotClick(spot) {
       break;
 
     case 'r06_prescription':
-      sound.playPaper();
+      if (held === 'alcohol_swab') sound.playAlcoholWipe();
+      else sound.playPaper();
       openAlcoholWipeModal({
         hasAlcoholSwab: held === 'alcohol_swab',
         alreadyWiped: f.wipedPrescription,
@@ -1337,6 +1340,7 @@ function handleSpotClick(spot) {
           ? '沉重的钢门敞开着，昏暗的机械保险柜隔层里静静放着几件绝密物件。'
           : '机械保险柜隔层已经空空如也。');
       } else if (held === 'stethoscope') {
+        sound.playStethoscopePlace();
         openStethoscopeSafeModal({
           openModal,
           closeModal,
@@ -1418,7 +1422,7 @@ function handleSpotClick(spot) {
       gotoScene('r13');
       if (firstEnter) {
         setTimeout(() => {
-          sound.playRadioSquelch();
+          sound.playRadioVoice('radio_04_act4_slip');
           say(
             '“滋滋……林默——不对，047号！你终于下来了！快按左墙的蓝色释放键救我出去，沈院长的人马上就到！”……等等，他怎么会脱口而出叫出我的真名？！',
             '019号（露馅！）',
@@ -1439,14 +1443,15 @@ function handleSpotClick(spot) {
         f.r13FilterMounted = true;
         state.r13RedLightOn = true;
         f.zhouExposed = true;
-        sound.playGlassKnock();
+        sound.playLensSnap();
+        setTimeout(() => sound.playRadioVoice('radio_05_act4_exposed'), 420);
         addClue(
           '无影灯双色密码与周明远现形',
           '蓝白冷光在左墙显影【85】，650nm红光在右墙显影【29】→ 货运总门密码 8529！同时红光穿透单向玻璃，照出“019号”竟是血衣外科主任周明远！'
         );
         renderAll();
         say(
-          '650nm 红光滤镜罩上无影灯的瞬间，单向玻璃轰然透明！里面根本不是什么病友，而是满手血污的原主刀主任【周明远】！同时右侧瓷砖墙赫然显影出猩红数字【29】！',
+          '650nm 红光滤镜罩上无影灯的瞬间，单向玻璃轰然透明！里面竟是满手血污的原主刀主任【周明远】！“哼，想起来了？林医生……”右墙同时显影猩红数字【29】！',
           '林默（识破骗局！）',
           'danger'
         );
@@ -1521,7 +1526,7 @@ function handleSpotClick(spot) {
         renderAll();
         say('嘶——！-196℃ 液氮白雾喷涌而出，厚重的工业粗铁锁瞬间结满白霜，内部金属传来细密的脆裂声！');
       } else if (held === 'bolt_cutters') {
-        sound.playMetal();
+        sound.playCutterClang();
         say('淬火防剪粗铁锁太硬了，直接用断线钳咬上去纹丝不动——必须先用极低温把它冻脆。');
       } else {
         sound.playLockedDoor();
@@ -1690,7 +1695,7 @@ function applyOrTogglePaintingFilter() {
     say('厚重的猩红色油彩把底层掩得严严实实，单凭肉眼根本辨认不出隐藏的字迹。');
     return;
   }
-  sound.playGlassKnock();
+  sound.playLensSnap();
   state.paintingFilterOn = !state.paintingFilterOn;
   if (state.paintingFilterOn) {
     renderer.triggerRedFilterReveal();
@@ -1758,19 +1763,22 @@ function renderPcLockScreen() {
     '3F 护士站终端 · 身份验证',
     `
     <div class="terminal-shell">
-      <div class="terminal-header">
-        <span>WHITE TOWER OS v4.2</span>
-        <span>NODE: 3F-NURSE-01</span>
-      </div>
-      <div class="sticky-hint">
-        📌 护工便利贴：老忘密码，改成<strong>「今夜VIP供体编号(3位) + 手术整点(1位)」</strong>，一共4位数字！
-      </div>
-      <div id="pc-pin-display" class="pin-display">${masked}</div>
-      <div id="pc-msg" style="text-align:center;min-height:20px;font-size:12px;margin-bottom:10px;color:#ff8a95;"></div>
-      <div class="keypad-grid">
-        ${['1','2','3','4','5','6','7','8','9','C','0','OK']
-          .map((k) => `<button class="key-btn" data-key="${k}">${k}</button>`)
-          .join('')}
+      <div class="crt-screen-inner">
+        <div class="terminal-header">
+          <span>WHITE TOWER OS v4.2</span>
+          <span>NODE: 3F-NURSE-01</span>
+        </div>
+        <div class="crt-prompt-line">C:\\WT_3F&gt; LOGIN --AUTH=PIN4<span class="crt-cursor"></span></div>
+        <div class="sticky-hint">
+          📌 护工便利贴：老忘密码，改成<strong>「今夜VIP供体编号(3位) + 手术整点(1位)」</strong>，一共4位数字！
+        </div>
+        <div id="pc-pin-display" class="pin-display">${masked}</div>
+        <div id="pc-msg" style="text-align:center;min-height:20px;font-size:12px;margin-bottom:10px;color:#ff8a95;"></div>
+        <div class="keypad-grid">
+          ${['1','2','3','4','5','6','7','8','9','C','0','OK']
+            .map((k) => `<button class="key-btn" data-key="${k}">${k}</button>`)
+            .join('')}
+        </div>
       </div>
     </div>
     `
@@ -1848,16 +1856,19 @@ function renderPcDesktop() {
     '3F 护士站终端 · WHITE TOWER OS',
     `
     <div class="terminal-shell">
-      <div class="terminal-header">
-        <span>USER: ADMIN_3F (AUTHENTICATED)</span>
-        <span>TIME: ${unlocked ? '01:28' : '01:25'}</span>
+      <div class="crt-screen-inner">
+        <div class="terminal-header">
+          <span>USER: ADMIN_3F (ROOT)</span>
+          <span>SYS ${unlocked ? '01:28' : '01:25'}</span>
+        </div>
+        <div class="crt-prompt-line">C:\\WT_3F\\INTRANET&gt; ACTIVE_SESSION<span class="crt-cursor"></span></div>
+        <div class="term-tabs">
+          <button class="term-tab ${pcActiveTab === 'archive' ? 'active' : ''}" data-tab="archive">047号档案</button>
+          <button class="term-tab ${pcActiveTab === 'security' ? 'active' : ''}" data-tab="security">3F安防门禁</button>
+          <button class="term-tab ${pcActiveTab === 'memo' ? 'active' : ''}" data-tab="memo">2F交接备忘</button>
+        </div>
+        <div class="term-panel">${panelHtml}</div>
       </div>
-      <div class="term-tabs">
-        <button class="term-tab ${pcActiveTab === 'archive' ? 'active' : ''}" data-tab="archive">047号档案</button>
-        <button class="term-tab ${pcActiveTab === 'security' ? 'active' : ''}" data-tab="security">3F安防门禁</button>
-        <button class="term-tab ${pcActiveTab === 'memo' ? 'active' : ''}" data-tab="memo">2F交接备忘</button>
-      </div>
-      <div class="term-panel">${panelHtml}</div>
     </div>
     `
   );
@@ -1947,21 +1958,23 @@ function openCctvReplayModal() {
   openModal(
     '安保监控主机 · ARCHIVE_2026-06-14',
     `
-    <div class="terminal-shell" style="background:#04080b;border-color:#446b78;color:#a5e4f0;">
-      <div class="terminal-header" style="border-color:#264652;color:#72afc0;">
-        <span>CAM-04 // 2F ARCHIVE CORRIDOR</span>
-        <span>2026-06-14 02:41:18</span>
-      </div>
-      <div class="cctv-monitor-frame">
-        <video id="cctv-video" class="cctv-video" src="assets/video/cctv_archive_a09.mp4" autoplay loop playsinline controls></video>
-        <div class="cctv-scanlines"></div>
-        <div class="cctv-rec-badge">● PLAYBACK</div>
-      </div>
-      <div style="font-family:var(--font-serif);font-size:12.5px;line-height:1.72;">
-        <strong style="color:#f5cd70;">[ 封存实拍录像 · 内部编号 A-09 ]</strong><br/>
-        穿白大褂挂着 <strong>A-09 林默</strong> 工牌的年轻男子深夜翻拍机密档案时被保安扑倒，沈院长走入镜头亲手将淡蓝色针剂推入其颈侧——<br/>
-        <em style="color:#ff9ba3;">“可惜了，Rh 阴性全匹配这么好的样本。抹掉工牌归档为 047 号供体，扔去 307 等买家。”</em><br/>
-        <span style="color:#85d9b8;font-size:11.5px;">提示：冷链车夜间装车母带已同步备份在右下角机箱背面的 U 盘接口。</span>
+    <div class="terminal-shell" style="border-color:#3a525c;">
+      <div class="crt-screen-inner" style="color:#a5e4f0;">
+        <div class="terminal-header" style="border-color:#2c5966;color:#82cde0;">
+          <span>CAM-04 // 2F ARCHIVE CORRIDOR</span>
+          <span>2026-06-14 02:41:18</span>
+        </div>
+        <div class="cctv-monitor-frame">
+          <video id="cctv-video" class="cctv-video" src="assets/video/cctv_archive_a09.mp4" autoplay loop playsinline controls></video>
+          <div class="cctv-scanlines"></div>
+          <div class="cctv-rec-badge">● PLAYBACK</div>
+        </div>
+        <div style="font-family:var(--font-serif);font-size:12.5px;line-height:1.72;">
+          <strong style="color:#f5cd70;">[ 封存实拍录像 · 内部编号 A-09 ]</strong><br/>
+          穿白大褂挂着 <strong>A-09 林默</strong> 工牌的年轻男子深夜翻拍机密档案时被保安扑倒，沈院长走入镜头亲手将淡蓝色针剂推入其颈侧——<br/>
+          <em style="color:#ff9ba3;">“可惜了，Rh 阴性全匹配这么好的样本。抹掉工牌归档为 047 号供体，扔去 307 等买家。”</em><br/>
+          <span style="color:#85d9b8;font-size:11.5px;">提示：冷链车夜间装车母带已同步备份在右下角机箱背面的 U 盘接口。</span>
+        </div>
       </div>
     </div>
     `
@@ -2175,7 +2188,7 @@ function triggerMathHintGate() {
 }
 
 function triggerRadioHint() {
-  sound.playRadioSquelch();
+  sound.playRadioVoice('radio_06_hint_static');
   say(
     '“滋滋……频道杂音太重了，我暂时说不清细节。如果你真卡住了，点屏幕最上方的【提示】试试吧……”',
     '019号（对讲机）',
@@ -2456,7 +2469,7 @@ function enterAct2FromStairs() {
     gotoScene('r05');
     if (firstTime) {
       setTimeout(() => {
-        sound.playRadioSquelch();
+        sound.playRadioVoice('radio_02_act2_enter');
         say(
           '“滋滋……干得好，你下到二楼了！前面就是 2F 候诊大厅：左边通往西药房和配电间，右边是放射科和化验室。小心头顶的监控，千万别硬闯正前方的行政闸机……”',
           '019号（对讲机）',
@@ -2528,7 +2541,7 @@ function enterAct3FromGate() {
     gotoScene('r10_hall');
     if (firstTime) {
       setTimeout(() => {
-        sound.playRadioSquelch();
+        sound.playRadioVoice('radio_03_act3_enter');
         say(
           '“滋滋……干得漂亮！左面是安保监控室，正前方是沈院长办公室，右边就是 B1 污物升降机。先想办法放倒保安！”',
           '019号（对讲机）',
@@ -2847,7 +2860,7 @@ function startDirectAct3() {
   elGameShell.classList.remove('hidden');
   startRenderLoop();
   renderAll();
-  sound.playRadioSquelch();
+  sound.playRadioVoice('radio_03_act3_enter');
   say(
     '“滋滋……左面是安保监控室，正前方是沈院长办公室，右边是 B1 污物隔离升降机。先想办法放倒屋里的保安！”',
     '019号（对讲机）',
@@ -2882,7 +2895,7 @@ function startDirectAct2() {
   elGameShell.classList.remove('hidden');
   startRenderLoop();
   renderAll();
-  sound.playRadioSquelch();
+  sound.playRadioVoice('radio_02_act2_enter');
   say(
     '“滋滋……干得好，你已经溜下二楼了！这里是 2F 候诊与电梯厅——左边是西药房和配电间，右边是放射科和化验室。小心头顶亮红灯的监控探头。”',
     '019号（对讲机）',

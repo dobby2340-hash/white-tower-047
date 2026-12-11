@@ -934,46 +934,145 @@ body {
   border-left: 3px solid #7d2525;
 }
 
-/* Retro Medical CRT Computer Terminal (Diegetic Green Phosphor) */
+/* ===== Authentic 2000s Retro Medical CRT Workstation Terminal ===== */
 .terminal-shell {
-  background: #040a08;
-  border: 1px solid #23594a;
-  border-radius: 2px;
-  padding: 14px;
+  position: relative;
+  background: linear-gradient(160deg, #252c2e 0%, #151a1c 48%, #0d1113 100%);
+  border: 2px solid #394447;
+  border-top-color: #4f5d61;
+  border-bottom-color: #0b0e10;
+  border-radius: 7px;
+  padding: 12px 12px 28px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.72),
+    0 12px 28px rgba(0, 0, 0, 0.85);
   font-family: var(--font-mono);
-  color: #7ee3bd;
+  color: #84ecc5;
+}
+
+/* Molded CRT monitor bottom nameplate + hardware power LED */
+.terminal-shell::after {
+  content: "MED-CRT 2004  //  WHITE TOWER INTRANET     ● PWR";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 7px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  color: rgba(162, 184, 178, 0.56);
+  text-align: right;
+  text-shadow: 0 0 6px rgba(95, 232, 184, 0.35);
+  pointer-events: none;
+}
+
+.crt-screen-inner {
+  position: relative;
+  background: radial-gradient(ellipse at 50% 42%, #071913 0%, #030b08 74%, #010504 100%);
+  border: 2px solid #090e0d;
+  border-radius: 6px;
+  padding: 11px 11px 12px;
+  box-shadow:
+    inset 0 0 24px rgba(0, 0, 0, 0.92),
+    inset 0 0 10px rgba(85, 224, 178, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.crt-screen-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.2) 0px,
+    rgba(0, 0, 0, 0.2) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  z-index: 2;
+}
+
+.crt-screen-inner > * {
+  position: relative;
+  z-index: 3;
 }
 
 .terminal-header {
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px dashed #245c4c;
-  padding-bottom: 7px;
-  margin-bottom: 12px;
-  font-size: 11px;
-  color: #56a88a;
+  align-items: center;
+  border-bottom: 1px solid rgba(72, 168, 136, 0.4);
+  background: rgba(18, 52, 42, 0.45);
+  padding: 5px 8px;
+  margin-bottom: 10px;
+  font-size: 10.5px;
+  letter-spacing: 0.6px;
+  color: #8df2cd;
+  text-shadow: 0 0 6px rgba(105, 238, 190, 0.45);
+}
+
+.crt-prompt-line {
+  font-size: 10.5px;
+  color: #5eb596;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+.crt-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 11px;
+  background: #84ecc5;
+  vertical-align: -1px;
+  margin-left: 3px;
+  animation: crtBlink 1s steps(1) infinite;
+}
+
+@keyframes crtBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 
 .sticky-hint {
-  background: #e6d784;
-  color: #28210f;
-  font-family: var(--font-serif);
+  position: relative;
+  background: linear-gradient(155deg, #efe18e 0%, #dcc86a 100%);
+  color: #241d0c;
+  font-family: "KaiTi", "STKaiti", var(--font-serif);
   font-size: 12.5px;
-  padding: 8px 10px;
-  margin-bottom: 12px;
+  padding: 10px 11px 9px;
+  margin: 4px 2px 12px;
   line-height: 1.55;
-  box-shadow: 2px 3px 10px rgba(0, 0, 0, 0.5);
+  transform: rotate(-0.9deg);
+  box-shadow: 2px 5px 14px rgba(0, 0, 0, 0.65);
+  border-bottom-right-radius: 8px 3px;
+}
+
+.sticky-hint::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%) rotate(1.5deg);
+  width: 54px;
+  height: 13px;
+  background: rgba(235, 232, 214, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .pin-display {
-  background: #020605;
-  border: 1px solid #2b6b59;
+  background: #020806;
+  border: 1.5px solid #2b6e5b;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 10px rgba(95, 232, 184, 0.14);
   font-size: 26px;
   letter-spacing: 12px;
   text-align: center;
   padding: 8px;
-  margin-bottom: 12px;
-  color: #8bf0ca;
+  margin-bottom: 10px;
+  color: #9bf7d6;
+  text-shadow: 0 0 10px rgba(125, 245, 200, 0.6);
 }
 
 .keypad-grid {
@@ -986,24 +1085,30 @@ body {
 
 .key-btn {
   cursor: pointer;
-  background: #0b1c17;
-  border: 1px solid #265f4f;
-  color: #9ff5d4;
+  background: linear-gradient(180deg, #162b25 0%, #0b1814 100%);
+  border: 1px solid #2e6d5b;
+  border-top-color: #46967f;
+  color: #a9f9db;
   font-family: var(--font-mono);
-  font-size: 18px;
-  padding: 11px;
-  border-radius: 2px;
+  font-size: 17px;
+  font-weight: 700;
+  padding: 10px 6px;
+  border-radius: 3px;
+  box-shadow: 0 3px 0 #050d0a, inset 0 1px 0 rgba(165, 245, 215, 0.18);
+  transition: transform 0.06s, box-shadow 0.06s, background 0.12s;
 }
 
 .key-btn:active {
-  background: #173b31;
-  border-color: #8bf0ca;
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #050d0a;
+  background: #1b4338;
+  border-color: #96f2d0;
 }
 
 .term-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 5px;
   margin-bottom: 10px;
 }
 
@@ -1011,28 +1116,33 @@ body {
   cursor: pointer;
   background: #081813;
   border: 1px solid #225446;
+  border-bottom: 2px solid #163b31;
   color: #6db89b;
   padding: 7px 4px;
   font-family: var(--font-mono);
   font-size: 11px;
+  transition: all 0.14s;
 }
 
 .term-tab.active {
-  background: #143b30;
-  color: #e8fff6;
-  border-color: #7ee3bd;
+  background: linear-gradient(180deg, #18493b 0%, #103228 100%);
+  color: #effff8;
+  border-color: #84ecc5;
+  text-shadow: 0 0 6px rgba(130, 245, 200, 0.55);
 }
 
 .term-panel {
-  background: #020605;
-  border: 1px solid #194237;
-  padding: 12px;
+  background: rgba(2, 8, 6, 0.88);
+  border: 1px solid #1d4e40;
+  padding: 11px 12px;
   font-size: 12.5px;
-  line-height: 1.7;
+  line-height: 1.72;
+  text-shadow: 0 0 5px rgba(105, 232, 185, 0.22);
 }
 
 .term-danger {
-  color: #e66870;
+  color: #ff7882;
+  text-shadow: 0 0 8px rgba(255, 86, 98, 0.45);
 }
 
 /* Clues & Evidence Dossier Entries */
