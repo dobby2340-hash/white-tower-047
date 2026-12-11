@@ -1252,6 +1252,7 @@ body {
 .slash-panel.p1 {
   top: 0%;
   height: 36.2%;
+  -webkit-clip-path: polygon(0% 0%, 100% 0%, 100% 78.73%, 0% 98.07%);
   clip-path: polygon(0% 0%, 100% 0%, 100% 78.73%, 0% 98.07%);
   transform: translate3d(-44px, -12px, 0) scale(1.06);
 }
@@ -1259,6 +1260,7 @@ body {
 .slash-panel.p2 {
   top: 28.5%;
   height: 43%;
+  -webkit-clip-path: polygon(0% 16.28%, 100% 0%, 100% 100%, 0% 83.72%);
   clip-path: polygon(0% 16.28%, 100% 0%, 100% 100%, 0% 83.72%);
   transform: translate3d(44px, 0, 0) scale(1.06);
 }
@@ -1266,6 +1268,7 @@ body {
 .slash-panel.p3 {
   top: 64.5%;
   height: 35.5%;
+  -webkit-clip-path: polygon(0% 0%, 100% 19.72%, 100% 100%, 0% 100%);
   clip-path: polygon(0% 0%, 100% 19.72%, 100% 100%, 0% 100%);
   transform: translate3d(0, 42px, 0) scale(1.06);
 }

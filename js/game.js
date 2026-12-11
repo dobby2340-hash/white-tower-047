@@ -1,9 +1,9 @@
-import { sound } from './audio.js';
-import { ITEMS, RECIPES, EVIDENCES } from './items.js';
-import { SceneRenderer } from './renderer.js';
-import { hitTestHotspot } from './hotspots.js';
-import { openWorkbenchInspect, openWorkbenchAssembly } from './workbench.js';
-import { openMathHintModal } from './math_gate.js';
+import { sound } from './audio.js?v=20261212c';
+import { ITEMS, RECIPES, EVIDENCES } from './items.js?v=20261212c';
+import { SceneRenderer } from './renderer.js?v=20261212c';
+import { hitTestHotspot } from './hotspots.js?v=20261212c';
+import { openWorkbenchInspect, openWorkbenchAssembly } from './workbench.js?v=20261212c';
+import { openMathHintModal } from './math_gate.js?v=20261212c';
 import {
   openPinKeypadModal,
   openBreakerPanelModal,
@@ -13,7 +13,7 @@ import {
   openWristbandSpoofModal,
   openChamberConsoleModal,
   openEvidenceUploadModal
-} from './minigames.js';
+} from './minigames.js?v=20261212c';
 
 const ROOM_META = {
   r01: { name: '307 隔离病房', time: '01:00' },
@@ -428,8 +428,25 @@ function renderNavBar() {
 }
 
 let transitionTimer = null;
+const prefetchedComicGroups = new Set();
+
+function warmEndingComicsForScene(sceneId) {
+  const map = {
+    r03: ['end_bad_caught_1', 'end_bad_caught_2', 'end_bad_caught_3'],
+    r13: ['end_bad_zhou_1', 'end_bad_zhou_2', 'end_bad_zhou_3'],
+    r14: ['end_true_1', 'end_true_2', 'end_true_3', 'end_normal_1', 'end_normal_2', 'end_normal_3']
+  };
+  const list = map[sceneId];
+  if (!list || prefetchedComicGroups.has(sceneId)) return;
+  prefetchedComicGroups.add(sceneId);
+  list.forEach((name) => {
+    const im = new Image();
+    im.src = `assets/endings/${name}.webp?v=20261212c`;
+  });
+}
 
 function gotoScene(sceneId) {
+  warmEndingComicsForScene(sceneId);
   if (state.scene === sceneId) {
     renderAll();
     return;
@@ -2268,11 +2285,28 @@ function renderEndingComic(
   const gutter2 = document.getElementById('slash-gutter-2');
   const blade2 = document.getElementById('slash-blade-2');
 
+  // Preload all 3 comic panels before starting Beat 1 so mobile connections never slash in blank frames!
+  const imgPromises = panels.map((p, idx) => {
+    const imgEl = imgEls[idx];
+    if (!imgEl) return Promise.resolve();
+    imgEl.alt = p.tag;
+    const url = `${p.img}?v=20261212c`;
+    return new Promise((resolve) => {
+      let done = false;
+      const fin = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      imgEl.onload = fin;
+      imgEl.onerror = fin;
+      imgEl.src = url;
+      if (imgEl.complete && imgEl.naturalWidth > 0) fin();
+      setTimeout(fin, 2600);
+    });
+  });
+
   panels.forEach((p, idx) => {
-    if (imgEls[idx]) {
-      imgEls[idx].src = p.img;
-      imgEls[idx].alt = p.tag;
-    }
     if (capEls[idx]) {
       capEls[idx].innerHTML = `<span class="slash-cap-kicker">${p.tag}</span>${p.caption}`;
       capEls[idx].classList.remove('cap-visible');
@@ -2285,6 +2319,7 @@ function renderEndingComic(
   void stage.offsetWidth;
 
   let currentStep = 0; // 0 -> 1 -> 2 -> 3 -> 4 (finale curtain open)
+  let sequenceActive = true;
 
   const openFinale = () => {
     clearComicTimers();
@@ -2371,8 +2406,13 @@ function renderEndingComic(
     };
   }
 
-  // Kick off Beat 1 right after opening fade
-  comicTimers.push(setTimeout(() => revealStep(1, true), 120));
+  // Kick off Beat 1 as soon as all 3 comic images have decoded cleanly (or after short safety cap)
+  Promise.all(imgPromises).then(() => {
+    if (!sequenceActive || elEndScreen.classList.contains('hidden')) return;
+    if (currentStep === 0) {
+      comicTimers.push(setTimeout(() => revealStep(1, true), 120));
+    }
+  });
 }
 
 function triggerBadEndingCaught() {
