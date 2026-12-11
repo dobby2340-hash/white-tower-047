@@ -843,6 +843,27 @@ class SoundEngine {
       this.duckBgm(false);
     }
   }
+
+  // Dramatic ink-brush & metallic blade slash cue for full-screen ending comic panels
+  playComicSlash(stepIdx = 0, isDanger = false) {
+    if (!this.enabled) return;
+    if (!this.ctx) this.init();
+    const baseFreq = isDanger ? 190 - stepIdx * 24 : 260 + stepIdx * 55;
+    this._noise(0.24, 2400 - stepIdx * 260, 0.14, 0, 1.3, 620);
+    this._tone(baseFreq, 0.26, 'triangle', 0.11, 0.02, baseFreq * 0.55);
+    this._tone(isDanger ? 540 : 880 + stepIdx * 110, 0.22, 'sine', 0.06, 0.04, isDanger ? 320 : 1240 + stepIdx * 120);
+  }
+
+  // Warm resonant cinema chord when the Finale Congratulation curtain arrives
+  playFinaleChime(isVictory = true) {
+    if (!this.enabled) return;
+    if (!this.ctx) this.init();
+    const notes = isVictory ? [392.0, 493.88, 587.33, 783.99] : [220.0, 261.63, 311.13];
+    notes.forEach((f, i) => {
+      this._tone(f, 1.35, 'sine', 0.085, i * 0.11);
+      this._tone(f * 2, 0.75, 'triangle', 0.028, i * 0.11 + 0.04);
+    });
+  }
 }
 
 export const sound = new SoundEngine();

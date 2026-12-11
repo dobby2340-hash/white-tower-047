@@ -2206,31 +2206,173 @@ function triggerRadioHint() {
   );
 }
 
-// ===== Endings (Vertical 3-Panel Graphic-Novel Comic Strips) =====
-function renderEndingComic(panels, { danger = false } = {}) {
-  const elComic = document.getElementById('end-comic-strip');
-  if (!elComic) return;
-  if (!panels || panels.length === 0) {
-    elComic.innerHTML = '';
-    elComic.className = 'end-comic-strip hidden';
-    elEndScreen.classList.remove('end-screen-comic');
+// ===== Endings (Full-Bleed Diagonal-Slash 3-Panel Cinema + Finale Curtain) =====
+let comicTimers = [];
+
+function clearComicTimers() {
+  comicTimers.forEach((id) => clearTimeout(id));
+  comicTimers = [];
+}
+
+function hideEndScreenCleanly() {
+  clearComicTimers();
+  elEndScreen.classList.add('hidden');
+  elEndScreen.classList.remove('end-screen-cinema', 'finale-open');
+}
+
+function renderEndingComic(
+  panels,
+  { danger = false, topStamp = '', congratsText = '', isVictory = true } = {}
+) {
+  clearComicTimers();
+  const stage = document.getElementById('end-comic-stage');
+  const elCongrats = document.getElementById('end-congrats');
+  const btnViewComic = document.getElementById('btn-end-view-comic');
+  if (!stage) return;
+
+  if (!panels || panels.length < 3) {
+    stage.classList.add('hidden');
+    elEndScreen.classList.remove('end-screen-cinema', 'finale-open');
+    if (elCongrats) elCongrats.classList.add('hidden');
+    if (btnViewComic) btnViewComic.classList.add('hidden');
     return;
   }
-  elComic.className = `end-comic-strip${danger ? ' comic-danger' : ''}`;
-  elComic.innerHTML = panels
-    .map(
-      (p, idx) => `
-      <article class="comic-panel">
-        <div class="comic-art-box">
-          <img class="comic-art-img" src="${p.img}" alt="${p.tag}" loading="eager" decoding="async" />
-          <span class="comic-step-tag">第 0${idx + 1} 格 · ${p.tag}</span>
-        </div>
-        <div class="comic-caption">${p.caption}</div>
-      </article>`
-    )
-    .join('');
-  elEndScreen.classList.add('end-screen-comic');
-  elEndScreen.scrollTop = 0;
+
+  stage.className = `end-comic-stage${danger ? ' comic-danger' : ''}`;
+  elEndScreen.classList.add('end-screen-cinema');
+  elEndScreen.classList.remove('finale-open');
+
+  if (elCongrats) {
+    elCongrats.textContent = congratsText || (danger ? '✦ 命运终结 · 坏结局 ✦' : '✦ 恭喜通关 · 游戏圆满结束 ✦');
+    elCongrats.className = `end-congrats${danger ? ' danger' : ''}`;
+  }
+  if (btnViewComic) {
+    btnViewComic.classList.remove('hidden');
+  }
+
+  const stampEl = document.getElementById('comic-top-stamp');
+  const btnSkip = document.getElementById('btn-comic-skip');
+  const hintEl = document.getElementById('comic-tap-hint');
+  if (stampEl) stampEl.textContent = topStamp;
+  if (btnSkip) btnSkip.textContent = '跳过动画 ▸';
+  if (hintEl) {
+    hintEl.classList.remove('hidden');
+    hintEl.textContent = '轻触画面加速推进 · 1 / 3';
+  }
+
+  const panelEls = [1, 2, 3].map((n) => document.getElementById(`slash-p${n}`));
+  const imgEls = [1, 2, 3].map((n) => document.getElementById(`slash-img-${n}`));
+  const capEls = [1, 2, 3].map((n) => document.getElementById(`slash-cap-${n}`));
+  const gutter1 = document.getElementById('slash-gutter-1');
+  const blade1 = document.getElementById('slash-blade-1');
+  const gutter2 = document.getElementById('slash-gutter-2');
+  const blade2 = document.getElementById('slash-blade-2');
+
+  panels.forEach((p, idx) => {
+    if (imgEls[idx]) {
+      imgEls[idx].src = p.img;
+      imgEls[idx].alt = p.tag;
+    }
+    if (capEls[idx]) {
+      capEls[idx].innerHTML = `<span class="slash-cap-kicker">0${idx + 1} // ${p.tag}</span>${p.caption}`;
+      capEls[idx].classList.remove('cap-visible');
+    }
+    if (panelEls[idx]) panelEls[idx].classList.remove('revealed');
+  });
+  [gutter1, blade1, gutter2, blade2].forEach((el) => el && el.classList.remove('active'));
+
+  // Force reflow so sequential CSS transitions always replay cleanly
+  void stage.offsetWidth;
+
+  let currentStep = 0; // 0 -> 1 -> 2 -> 3 -> 4 (finale curtain open)
+
+  const openFinale = () => {
+    clearComicTimers();
+    currentStep = 4;
+    // Ensure all 3 panels & captions are settled cleanly behind the frosted finale card
+    panelEls.forEach((el) => el && el.classList.add('revealed'));
+    capEls.forEach((el) => el && el.classList.add('cap-visible'));
+    [gutter1, blade1, gutter2, blade2].forEach((el) => el && el.classList.add('active'));
+    elEndScreen.classList.add('finale-open');
+    if (btnSkip) btnSkip.textContent = '查看结算 ▸';
+    if (hintEl) hintEl.classList.add('hidden');
+    sound.playFinaleChime(isVictory);
+  };
+
+  const revealStep = (step, scheduleNext = true) => {
+    if (step <= currentStep) return;
+    currentStep = step;
+
+    if (step === 1) {
+      if (panelEls[0]) panelEls[0].classList.add('revealed');
+      sound.playComicSlash(0, danger);
+      comicTimers.push(setTimeout(() => capEls[0] && capEls[0].classList.add('cap-visible'), 360));
+      if (hintEl) hintEl.textContent = '轻触画面继续 · 1 / 3';
+      if (scheduleNext) {
+        comicTimers.push(setTimeout(() => revealStep(2, true), 2150));
+      }
+    } else if (step === 2) {
+      if (gutter1) gutter1.classList.add('active');
+      if (blade1) blade1.classList.add('active');
+      if (panelEls[1]) panelEls[1].classList.add('revealed');
+      sound.playComicSlash(1, danger);
+      comicTimers.push(setTimeout(() => capEls[1] && capEls[1].classList.add('cap-visible'), 380));
+      if (hintEl) hintEl.textContent = '轻触画面继续 · 2 / 3';
+      if (scheduleNext) {
+        comicTimers.push(setTimeout(() => revealStep(3, true), 2150));
+      }
+    } else if (step === 3) {
+      if (gutter2) gutter2.classList.add('active');
+      if (blade2) blade2.classList.add('active');
+      if (panelEls[2]) panelEls[2].classList.add('revealed');
+      sound.playComicSlash(2, danger);
+      comicTimers.push(setTimeout(() => capEls[2] && capEls[2].classList.add('cap-visible'), 380));
+      if (btnSkip) btnSkip.textContent = '查看通关结算 ▸';
+      if (hintEl) hintEl.textContent = '轻触画面进入结局落幕 ▸';
+      if (scheduleNext) {
+        comicTimers.push(setTimeout(() => openFinale(), 2450));
+      }
+    }
+  };
+
+  // Interactive tap on full-bleed stage advances cleanly beat-by-beat
+  stage.onclick = (e) => {
+    if (e.target && e.target.id === 'btn-comic-skip') return;
+    if (elEndScreen.classList.contains('finale-open')) return;
+    clearComicTimers();
+    if (currentStep < 3) {
+      // Ensure previous captions are immediately visible when user taps ahead
+      for (let i = 0; i < currentStep; i++) {
+        if (capEls[i]) capEls[i].classList.add('cap-visible');
+      }
+      revealStep(currentStep + 1, true);
+    } else {
+      openFinale();
+    }
+  };
+
+  if (btnSkip) {
+    btnSkip.onclick = (e) => {
+      e.stopPropagation();
+      sound.playClick();
+      openFinale();
+    };
+  }
+
+  if (btnViewComic) {
+    btnViewComic.onclick = () => {
+      sound.playClick();
+      elEndScreen.classList.remove('finale-open');
+      if (btnSkip) btnSkip.textContent = '查看通关结算 ▸';
+      if (hintEl) {
+        hintEl.classList.remove('hidden');
+        hintEl.textContent = '轻触画面返回结算页 ▸';
+      }
+    };
+  }
+
+  // Kick off Beat 1 right after opening fade
+  comicTimers.push(setTimeout(() => revealStep(1, true), 120));
 }
 
 function triggerBadEndingCaught() {
@@ -2263,14 +2405,19 @@ function triggerBadEndingCaught() {
         caption: '凌晨 <strong>03:00</strong>，B1-VIP01 手术室的无影灯准时点亮。这一次，再也没有人能听见你的呼救……'
       }
     ],
-    { danger: true }
+    {
+      danger: true,
+      isVictory: false,
+      topStamp: 'BAD END · 03:00 的手术灯',
+      congratsText: '✦ 命运终结 · 坏结局达成 ✦'
+    }
   );
-  elDesc.innerHTML = '<span style="color:#d98b90;">复盘提示：粘住 308 呼叫铃后退出走廊，第一时间躲进左侧【金属杂物柜】避开巡逻护工。</span>';
+  elDesc.innerHTML = '你在 3F 走廊被巡逻护工截停，最终未能逃出清仓手术的命运。<br/><span style="color:#d98b90;">复盘提示：粘住 308 呼叫铃后退出走廊，立刻躲进左侧【金属杂物柜】避开搜查。</span>';
   elStats.innerHTML = '';
 
   btnPrimary.textContent = '退回 308 门口重试（不丢进度）';
   btnPrimary.onclick = () => {
-    elEndScreen.classList.add('hidden');
+    hideEndScreenCleanly();
     state.scene = 'r03';
     state.orderlyAt = 'nurse';
     startCallBellLoop();
@@ -2449,7 +2596,7 @@ function resumeFromSave(saved) {
   };
 
   elTitleScreen.classList.add('hidden');
-  elEndScreen.classList.add('hidden');
+  hideEndScreenCleanly();
   elGameShell.classList.remove('hidden');
   startRenderLoop();
   renderAll();
@@ -2719,14 +2866,19 @@ function triggerBadEndingZhou() {
         caption: '无影灯刺白的光晕逐渐吞没视线，耳边只剩周明远的冷笑：“你的 <strong>047 罕见血型</strong>，刚好帮我抵掉境外尾款……”'
       }
     ],
-    { danger: true }
+    {
+      danger: true,
+      isVictory: false,
+      topStamp: 'BAD END · 无影灯下的背叛',
+      congratsText: '✦ 命运终结 · 坏结局达成 ✦'
+    }
   );
-  elDesc.innerHTML = '<span style="color:#d98b90;">复盘提示：绝不可轻信单向玻璃后的伪装！先用【红色光学滤镜片】照亮无影灯识破真面目，再反锁并拉响警报。</span>';
+  elDesc.innerHTML = '轻信对讲机另一端的假面，令你倒在了黎明前的最后一步。<br/><span style="color:#d98b90;">复盘提示：先用【红色光学滤镜片】照亮手术无影灯识破真面目，再反锁隔离舱并拉响警报。</span>';
   elStats.innerHTML = '';
 
   btnPrimary.textContent = '退回 B1 手术室重试（不丢进度）';
   btnPrimary.onclick = () => {
-    elEndScreen.classList.add('hidden');
+    hideEndScreenCleanly();
     state.scene = 'r13';
     renderAll();
     say('绝不能轻信单向玻璃后的声音！先用【红色光学滤镜片】照向手术无影灯，看穿他的真面目再反制！', '林默（重来）', 'danger');
@@ -2757,24 +2909,32 @@ function triggerNormalEnding() {
   elBadge.textContent = 'NORMAL END // 黎明孤影';
   elBadge.className = 'case-stamp';
   elTitle.textContent = '黎明孤影';
-  renderEndingComic([
+  renderEndingComic(
+    [
+      {
+        img: 'assets/endings/end_normal_1.webp',
+        tag: '孤身突围',
+        caption: '货运卷帘总门升起，你一头扎进刺骨的破晓暴雪，沿着漆黑的盘山林道拼命奔逃，终于从屠宰场死里逃生。'
+      },
+      {
+        img: 'assets/endings/end_normal_2.webp',
+        tag: '焚证灭迹',
+        caption: `因未能集齐并上传全部 5 份核心铁证（当前 <strong>${state.evidences.length}/5</strong>${state.flags.evidenceUploaded ? '' : '，未完成加密上传'}），次日警方赶到前，白塔已被蓄意纵火焚成空壳，沈院长与买家趁雾潜逃。`
+      },
+      {
+        img: 'assets/endings/end_normal_3.webp',
+        tag: '未竟之誓',
+        caption: '苍白晨雾中，你孤身站在公路护栏边回望远处仍在冒烟的白塔残影。你活下来了——但黑幕仍在暗处延续。'
+      }
+    ],
     {
-      img: 'assets/endings/end_normal_1.webp',
-      tag: '孤身突围',
-      caption: '货运卷帘总门升起，你一头扎进刺骨的破晓暴雪，沿着漆黑的盘山林道拼命奔逃，终于从屠宰场死里逃生。'
-    },
-    {
-      img: 'assets/endings/end_normal_2.webp',
-      tag: '焚证灭迹',
-      caption: `因未能集齐并上传全部 5 份核心铁证（当前 <strong>${state.evidences.length}/5</strong>${state.flags.evidenceUploaded ? '' : '，未完成加密上传'}），次日警方赶到前，白塔已被蓄意纵火焚成空壳，沈院长与买家趁雾潜逃。`
-    },
-    {
-      img: 'assets/endings/end_normal_3.webp',
-      tag: '未竟之誓',
-      caption: '苍白晨雾中，你孤身站在公路护栏边回望远处仍在冒烟的白塔残影。你活下来了——但黑幕仍在暗处延续。'
+      danger: false,
+      isVictory: true,
+      topStamp: 'NORMAL END · 黎明孤影',
+      congratsText: '✦ 恭喜逃出生天 · 游戏结束 ✦'
     }
-  ]);
-  elDesc.innerHTML = '<span style="color:#c9a25e;">真结局线索：集齐全部 <strong>5 份核心罪证</strong> 并在 B1 码头通信站完成加密上传，即可解锁真结局《白塔倾覆》！</span>';
+  );
+  elDesc.innerHTML = '恭喜你成功逃离白塔疗养院！<br/><span style="color:#c9a25e;">真结局线索：集齐全部 <strong>5 份核心罪证</strong> 并在 B1 码头通信站完成加密上传，即可解锁大结局《白塔倾覆》！</span>';
 
   elStats.innerHTML = `
     <div class="stat-pill">
@@ -2793,7 +2953,7 @@ function triggerNormalEnding() {
 
   btnPrimary.textContent = '退回 B1 码头补全罪证/上传';
   btnPrimary.onclick = () => {
-    elEndScreen.classList.add('hidden');
+    hideEndScreenCleanly();
     state.scene = 'r14';
     renderAll();
     say('你可以检查左侧通信站上传罪证，或乘污物梯返回上层搜集遗漏的核心罪证！');
@@ -2823,24 +2983,32 @@ function triggerTrueEnding() {
   elBadge.textContent = 'TRUE END // 白塔倾覆';
   elBadge.className = 'case-stamp';
   elTitle.textContent = '白塔倾覆';
-  renderEndingComic([
+  renderEndingComic(
+    [
+      {
+        img: 'assets/endings/end_true_1.webp',
+        tag: '扯断枷锁',
+        caption: '全部 <strong>5 份核心铁证</strong> 穿透山雾成功传出！你冲出 B1 货运总门踏入漫天飞雪，狠狠扯断手腕上的 <strong>NO.047</strong> 电子手环扔进雪堆。'
+      },
+      {
+        img: 'assets/endings/end_true_2.webp',
+        tag: '警灯围山',
+        caption: '破晓微光刺破深山黑夜，盘山公路尽头警笛长鸣——大批专案组警车与特警防暴车呼啸合围，彻底封死白塔疗养院全部出口。'
+      },
+      {
+        img: 'assets/endings/end_true_3.webp',
+        tag: '沉冤昭雪',
+        caption: '朝阳跃出雪岭，沈院长与周明远戴着手铐被押上警车。卧底调查员 <strong>A-09 林默</strong> 亮出工牌归队——那 68 个被抹去的名字，终于等来了天亮。'
+      }
+    ],
     {
-      img: 'assets/endings/end_true_1.webp',
-      tag: '扯断枷锁',
-      caption: '全部 <strong>5 份核心铁证</strong> 穿透山雾成功传出！你冲出 B1 货运总门踏入漫天飞雪，狠狠扯断手腕上的 <strong>NO.047</strong> 电子手环扔进雪堆。'
-    },
-    {
-      img: 'assets/endings/end_true_2.webp',
-      tag: '警灯围山',
-      caption: '破晓微光刺破深山黑夜，盘山公路尽头警笛长鸣——大批专案组警车与特警防暴车呼啸合围，彻底封死白塔疗养院全部出口。'
-    },
-    {
-      img: 'assets/endings/end_true_3.webp',
-      tag: '沉冤昭雪',
-      caption: '朝阳跃出雪岭，沈院长与周明远戴着手铐被押上警车。卧底调查员 <strong>A-09 林默</strong> 亮出工牌归队——那 68 个被抹去的名字，终于等来了天亮。'
+      danger: false,
+      isVictory: true,
+      topStamp: 'TRUE END · 白塔倾覆',
+      congratsText: '✦ 恭喜通关 · 全案告破 · 游戏圆满结束 ✦'
     }
-  ]);
-  elDesc.innerHTML = '<span style="color:#c9a25e;">全 5 份铁证圆满收集 · 案件告破，感谢你陪伴林默走完白塔长夜。</span>';
+  );
+  elDesc.innerHTML = '恭喜你集齐全部 <strong>5 份核心铁证</strong>，亲手掀翻白塔黑幕、助林默走出长夜！<br/><span style="color:#c9a25e;">《白塔疗养院：047号病历》全剧终 · 感谢游玩。</span>';
 
   elStats.innerHTML = `
     <div class="stat-pill">
@@ -2909,7 +3077,7 @@ function startDirectAct4() {
     wristbandSpoofed: true, enteredAct4: true
   });
   elTitleScreen.classList.add('hidden');
-  elEndScreen.classList.add('hidden');
+  hideEndScreenCleanly();
   elGameShell.classList.remove('hidden');
   startRenderLoop();
   renderAll();
@@ -2958,7 +3126,7 @@ function startDirectAct3() {
     enteredAct3: true
   });
   elTitleScreen.classList.add('hidden');
-  elEndScreen.classList.add('hidden');
+  hideEndScreenCleanly();
   elGameShell.classList.remove('hidden');
   startRenderLoop();
   renderAll();
@@ -2993,7 +3161,7 @@ function startDirectAct2() {
     stairDoorUnlocked: true, enteredAct2: true
   });
   elTitleScreen.classList.add('hidden');
-  elEndScreen.classList.add('hidden');
+  hideEndScreenCleanly();
   elGameShell.classList.remove('hidden');
   startRenderLoop();
   renderAll();
@@ -3009,8 +3177,8 @@ function resetFullGame() {
   stopStealthCountdown();
   stopCallBellLoop();
   closeModal();
+  hideEndScreenCleanly();
   state = createInitialState();
-  elEndScreen.classList.add('hidden');
   renderAll();
   say('头好痛……我为什么会躺在 307 隔离病房里？手腕上这枚冷绿光手环怎么也扯不下来……');
 }
@@ -3032,7 +3200,7 @@ function startFreshAct1() {
   guardSequenceRunning = false;
   state = createInitialState();
   elTitleScreen.classList.add('hidden');
-  elEndScreen.classList.add('hidden');
+  hideEndScreenCleanly();
   elGameShell.classList.remove('hidden');
   startRenderLoop();
   renderAll();
