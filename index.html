@@ -132,6 +132,9 @@
           </nav>
         </div>
 
+        <!-- Contextual Room Exit / Back Bar (Top-Left, never blocks lower room hotspots!) -->
+        <div id="scene-nav-bar" class="scene-nav-bar"></div>
+
         <!-- Urgent Stealth Alert Strip -->
         <div id="hud-alert-banner" class="alert-banner hidden">
           <span class="alert-icon">!</span>
@@ -140,33 +143,33 @@
         </div>
       </header>
 
-      <!-- Layer 2: Cinema Subtitle & Tactile Dark-Iron Inventory Dock -->
+      <!-- Layer 2: Compact Click-Through Subtitle & Slim Tactile Dark-Iron Inventory Dock -->
       <footer class="hud-float-bottom">
-        <!-- Contextual Room Exit / Escape Bar -->
-        <div id="scene-nav-bar" class="scene-nav-bar"></div>
-
-        <!-- Contextual Brass-Rimmed Item Action Strip -->
-        <div id="selected-item-banner" class="selected-action-bar hidden">
-          <span class="sel-label">手持 · <strong id="selected-item-name"></strong></span>
-          <div class="sel-btns">
-            <button id="btn-inspect-item" class="act-link-btn">检视</button>
-            <span class="nav-div"></span>
-            <button id="btn-combine-item" class="act-link-btn">组合</button>
-            <span class="nav-div"></span>
-            <button id="btn-cancel-select" class="act-link-btn act-cancel" aria-label="放下">放下</button>
+        <!-- Contextual Floating Brass Item Action Pill -->
+        <div class="selected-action-wrap">
+          <div id="selected-item-banner" class="selected-action-bar hidden">
+            <span class="sel-label">手持 · <strong id="selected-item-name"></strong></span>
+            <div class="sel-btns">
+              <button id="btn-inspect-item" class="act-link-btn">检视</button>
+              <span class="nav-div"></span>
+              <button id="btn-combine-item" class="act-link-btn">组合</button>
+              <span class="nav-div"></span>
+              <button id="btn-cancel-select" class="act-link-btn act-cancel" aria-label="放下">放下</button>
+            </div>
           </div>
         </div>
 
-        <!-- Film-Subtitle Dialogue Band -->
+        <!-- Film-Subtitle Narrative Band (Click-through so lower hotspots stay 100% tappable!) -->
         <div class="dialogue-float">
-          <div class="dialogue-head">
+          <div class="dialogue-inline">
             <span class="spk-mark">◆</span>
             <span id="dialogue-speaker" class="dialogue-speaker">林默</span>
+            <span class="spk-colon">：</span>
+            <span id="dialogue-text" class="dialogue-text">头好痛……我为什么会躺在 307 隔离病房里？</span>
           </div>
-          <div id="dialogue-text" class="dialogue-text">头好痛……我为什么会躺在 307 隔离病房里？</div>
         </div>
 
-        <!-- Recessed Weathered-Iron Inventory Case -->
+        <!-- Recessed Slim Weathered-Iron Inventory Case -->
         <div class="inventory-dock">
           <div id="inventory-grid" class="inventory-strip"></div>
         </div>

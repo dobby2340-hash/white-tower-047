@@ -291,7 +291,9 @@ export class SceneRenderer {
     }
     const scale = Math.max(rect.width / LOGICAL_W, rect.height / LOGICAL_H);
     const offsetX = (rect.width - LOGICAL_W * scale) / 2;
-    const offsetY = (rect.height - LOGICAL_H * scale) / 2;
+    // Bias vertical crop upward (0.68) on shorter mobile browser viewports so lower desk/floor hotspots never hide behind the inventory dock!
+    const yDiff = rect.height - LOGICAL_H * scale;
+    const offsetY = yDiff < 0 ? yDiff * 0.68 : yDiff / 2;
     this.viewTransform = { scale, offsetX, offsetY, cssW: rect.width, cssH: rect.height, dpr };
   }
 
