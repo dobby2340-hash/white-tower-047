@@ -32,6 +32,7 @@ const ROOM_META = {
   r08_archive: { name: '放射科胶片抽屉', time: '01:50' },
   r09: { name: '2F 配电设备间', time: '01:40' },
   r07: { name: '2F 检验化验室', time: '02:02' },
+  r07_fridge_view: { name: '血样冷藏柜内部', time: '02:04' },
   // Act 3: 2F Administration, Security & Director Shen's Office
   r10_hall: { name: '2F 行政安保走廊', time: '02:10' },
   r10_lift_plate: { name: 'B1 升降机铭牌特写', time: '02:38' },
@@ -107,6 +108,7 @@ function createInitialState() {
       xraySolved: false,
       labDoorUnlocked: false,
       sawLabTerminal: false,
+      fridgeOpened: false,
       tookBioBarcode: false,
       // Act 3
       enteredAct3: false,
@@ -377,6 +379,8 @@ function renderNavBar() {
     navs.push({ label: '← 合上药柜返回西药房', action: () => gotoScene('r06') });
   } else if (state.scene === 'r08_archive') {
     navs.push({ label: '← 合上抽屉返回放射科', action: () => gotoScene('r08') });
+  } else if (state.scene === 'r07_fridge_view') {
+    navs.push({ label: '← 关上冷藏柜返回化验室', action: () => gotoScene('r07') });
   } else if (state.scene === 'r10_hall') {
     navs.push({ label: '← 返回 2F 候诊大厅', action: () => gotoScene('r05') });
   } else if (state.scene === 'r10_lift_plate' || state.scene === 'r10' || state.scene === 'r11') {
@@ -1155,16 +1159,24 @@ function handleSpotClick(spot) {
     }
 
     case 'r07_fridge':
+      f.fridgeOpened = true;
+      sound.playDoorOpen();
+      gotoScene('r07_fridge_view');
+      if (!f.tookBioBarcode) {
+        say('刺骨白雾顺着门缝涌出——一排排暗红血样试管中间，赫然贴着一枚黄黑色的【污染血样条码】！');
+      } else {
+        say('冷藏柜里冷雾弥漫，一排排带编号的深红血样试管令人不寒而栗，报废污染条码已经被撕下了。');
+      }
+      break;
+
+    case 'r07_fridge_barcode':
       if (!f.tookBioBarcode) {
         f.tookBioBarcode = true;
-        sound.playDoorOpen();
+        sound.playTapeRip();
         addItem('biohazard_barcode');
         addClue('污染血样条码', '从化验室冷藏柜撕下「烈性病原体污染 · 立即报废转运 B1」的废弃血样条码。');
-        say('你拉开冒着冷气的血样冷藏柜门，撕下了中层架子上那枚黄黑色的【污染血样条码】。');
+        say('你小心翼翼撕下了中层架子上那枚黄黑色的【污染血样条码】，金属隔板上留下一道白霜。');
         renderAll();
-      } else {
-        sound.playDoorOpen();
-        say('冷藏柜里冷雾弥漫，一排排带编号的深红血样试管令人不寒而栗。');
       }
       break;
 
@@ -1940,13 +1952,11 @@ function openUvInvoiceModal() {
         <span>UV-365 FLUORESCENCE REVEALED</span>
         <span>EVIDENCE #2</span>
       </div>
-      <div style="font-family:var(--font-serif);font-size:13.5px;line-height:1.85;">
-        <strong>白塔疗养院 · 隐形墨水采购记录</strong><br/>
-        ------------------------------------<br/>
-        • 违禁批次：逆行性记忆阻断剂 × 40 支<br/>
-        • 强效肌松与麻醉剂 × 120 支（无合法批号）<br/>
-        • 签收主管：沈██（院长室直批）<br/>
-        • 备注：<span style="color:#f5c96b;">供体 047 记忆清除用量已加倍，03:00 按期摘除。</span>
+      <img class="uv-invoice-photo" src="assets/scenes/r06_uv_invoice.webp" alt="UV-365 荧光显影走私账单" />
+      <div style="font-family:var(--font-serif);font-size:12.5px;line-height:1.72;color:#b9ecf5;">
+        <strong style="color:#7ef2ff;">[ 核心证据摘录 · 隐形墨水还原 ]</strong><br/>
+        • 逆行性记忆阻断剂 × 40 支 / 非法肌松麻醉剂 × 120 支（无合法批号）<br/>
+        • 签收主管：沈██（院长室直批） · <span style="color:#f5c96b;">供体 047 记忆清除用量加倍，03:00 按期摘除。</span>
       </div>
     </div>
     `

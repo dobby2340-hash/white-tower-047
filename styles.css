@@ -921,17 +921,47 @@ body {
 }
 
 .paper-note {
+  position: relative;
   width: 100%;
-  background: #dfd6be;
-  color: #241f18;
-  padding: 15px 16px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(92, 74, 48, 0.05) 0px,
+      rgba(92, 74, 48, 0.05) 1px,
+      transparent 1px,
+      transparent 24px
+    ),
+    radial-gradient(ellipse at 18% 12%, rgba(255, 252, 240, 0.45), transparent 55%),
+    linear-gradient(168deg, #e7dec6 0%, #d8ccb0 62%, #c9ba9a 100%);
+  color: #241e16;
+  padding: 16px 17px 15px 22px;
   border-radius: 2px;
   font-family: "KaiTi", "STKaiti", var(--font-serif);
-  font-size: 14.5px;
-  line-height: 1.8;
+  font-size: 14px;
+  line-height: 1.78;
   text-align: left;
-  box-shadow: inset 0 0 26px rgba(72, 54, 30, 0.28), 0 4px 12px rgba(0, 0, 0, 0.5);
-  border-left: 3px solid #7d2525;
+  box-shadow:
+    inset 0 0 28px rgba(72, 52, 26, 0.34),
+    inset 3px 0 0 rgba(138, 42, 42, 0.72),
+    0 6px 18px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(118, 98, 66, 0.55);
+  overflow: hidden;
+}
+
+.paper-note::after {
+  content: "白塔档案 · 机密";
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  padding: 2px 7px;
+  border: 1.5px solid rgba(148, 34, 34, 0.42);
+  color: rgba(148, 34, 34, 0.42);
+  font-family: var(--font-serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  transform: rotate(-8deg);
+  pointer-events: none;
 }
 
 /* ===== Authentic 2000s Retro Medical CRT Workstation Terminal ===== */
@@ -1259,13 +1289,13 @@ body {
 .wb-logic-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  line-height: 1.55;
+  gap: 4px;
+  font-size: 11.5px;
+  line-height: 1.42;
   color: var(--bone-muted);
   background: rgba(8, 12, 14, 0.82);
   border: 1px solid rgba(201, 162, 94, 0.18);
-  padding: 10px 12px;
+  padding: 8px 10px;
 }
 
 .wb-logic-list strong {
@@ -1483,48 +1513,119 @@ body {
 .wipe-wrap {
   position: relative;
   width: 100%;
-  max-width: 320px;
-  aspect-ratio: 320 / 196;
+  max-width: 326px;
+  aspect-ratio: 320 / 214;
   margin: 0 auto;
-  border: 1px solid var(--brass-dim);
+  border: 1.5px solid #8a7858;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.78), inset 0 0 28px rgba(72, 54, 30, 0.34);
   overflow: hidden;
-  background: #dfd6be;
+  background:
+    linear-gradient(90deg, rgba(138, 44, 44, 0.08) 0px, rgba(138, 44, 44, 0.08) 3px, transparent 3px),
+    repeating-linear-gradient(0deg, rgba(90, 72, 46, 0.06) 0px, rgba(90, 72, 46, 0.06) 1px, transparent 1px, transparent 21px),
+    radial-gradient(circle at 86% 16%, rgba(122, 92, 52, 0.14), transparent 44%),
+    linear-gradient(165deg, #ebe2c9 0%, #d8caa9 56%, #cbb992 100%);
+}
+
+.wipe-wrap::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(112, 94, 64, 0.34);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .wipe-under {
   position: absolute;
   inset: 0;
-  padding: 16px 14px;
+  padding: 13px 15px 12px;
   color: #241f18;
   font-family: "KaiTi", "STKaiti", var(--font-serif);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
+  justify-content: space-between;
   text-align: center;
+}
+
+.wipe-top-meta {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.8px;
+  color: #6b5c43;
 }
 
 .wipe-hdr {
   font-weight: 700;
-  font-size: 14px;
-  border-bottom: 1px solid #8a7e63;
+  font-size: 14.5px;
+  letter-spacing: 1px;
+  border-bottom: 1.5px double #7c6d52;
   padding-bottom: 4px;
   width: 100%;
 }
 
-.wipe-sub,
-.wipe-foot {
-  font-size: 11.5px;
-  color: #5e5340;
+.wipe-sub {
+  font-size: 11px;
+  color: #5c503c;
 }
 
 .wipe-code-box {
-  font-size: 18px;
-  color: #7d2222;
-  letter-spacing: 2px;
-  padding: 8px 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  width: 84%;
+  font-size: 20px;
+  color: #7d1f1f;
+  letter-spacing: 3px;
+  padding: 9px 12px;
+  background: rgba(255, 250, 236, 0.52);
   border: 1px dashed #8a3a3a;
+  box-shadow: inset 0 0 8px rgba(138, 44, 44, 0.08);
+}
+
+.wipe-code-lbl {
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #5c3b2e;
+}
+
+.wipe-foot-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #554936;
+  border-top: 1px solid rgba(120, 104, 76, 0.42);
+  padding-top: 4px;
+}
+
+.wipe-seal {
+  position: absolute;
+  right: 12px;
+  bottom: 22px;
+  width: 54px;
+  height: 54px;
+  border: 1.8px solid rgba(164, 38, 40, 0.62);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: rgba(164, 38, 40, 0.66);
+  font-size: 8.5px;
+  line-height: 1.25;
+  transform: rotate(-16deg);
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px rgba(164, 38, 40, 0.16);
+}
+
+.wipe-seal em {
+  font-style: normal;
+  font-size: 7.5px;
 }
 
 .wipe-canvas {
@@ -1585,16 +1686,22 @@ body {
   animation: pulseDot 0.95s infinite;
 }
 
+.safe-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .safe-scope-box {
   background: #060a0c;
   border: 1px solid var(--brass-dim);
-  padding: 8px 10px 7px;
+  padding: 5px 8px;
   text-align: center;
 }
 
 .safe-scope-svg {
   width: 100%;
-  max-width: 280px;
+  max-width: 260px;
   height: auto;
   display: block;
   margin: 0 auto;
@@ -1602,23 +1709,117 @@ body {
 
 .safe-scope-lbl {
   font-family: var(--font-serif);
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--brass);
-  margin-top: 4px;
-  min-height: 18px;
+  margin-top: 2px;
+  min-height: 16px;
 }
 
 .safe-dial-wrap {
   display: flex;
   justify-content: center;
-  padding: 2px 0;
+  padding: 0;
 }
 
 .safe-dial-svg {
-  width: 186px;
-  height: 186px;
+  width: 214px;
+  height: 214px;
   display: block;
-  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.75));
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.78));
+}
+
+.safe-touch-dial {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.safe-touch-dial:active {
+  cursor: grabbing;
+}
+
+.safe-hub-btn {
+  cursor: pointer;
+}
+
+.safe-bottom-bar {
+  display: flex;
+  justify-content: center;
+}
+
+.safe-lock-cta {
+  width: 100%;
+  font-size: 13.5px;
+  padding: 9px 18px;
+  letter-spacing: 2px;
+}
+
+/* Forensic Workbench High-Detail Studio Artwork Stage */
+.wb-photo-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  max-height: 192px;
+  background: #06090b;
+  overflow: hidden;
+}
+
+.wb-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  animation: wbPhotoFade 0.32s ease-out;
+}
+
+@keyframes wbPhotoFade {
+  from { opacity: 0.45; transform: scale(1.03); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.wb-photo-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  background: rgba(6, 10, 12, 0.82);
+  border: 1px solid rgba(201, 162, 94, 0.45);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #ebd096;
+}
+
+.wb-photo-active .wb-photo {
+  filter: contrast(1.06) brightness(1.05);
+}
+
+.wb-photo-zoom .wb-photo {
+  transform: scale(1.08);
+  transition: transform 0.65s ease;
+}
+
+.wb-photo-lit {
+  box-shadow: inset 0 0 28px rgba(108, 232, 250, 0.35), 0 0 18px rgba(108, 232, 250, 0.25);
+}
+
+.wb-mini-thumb {
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  border: 1px solid rgba(201, 162, 94, 0.36);
+  border-radius: 2px;
+}
+
+.uv-invoice-photo {
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  display: block;
+  border: 1px solid rgba(102, 224, 240, 0.48);
+  box-shadow: 0 0 24px rgba(72, 212, 232, 0.25);
+  margin-bottom: 10px;
 }
 
 .painting-viewer {

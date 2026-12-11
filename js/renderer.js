@@ -35,6 +35,8 @@ const SCENE_IMAGES = {
   r09: 'assets/scenes/r09_power.webp',
   r07: 'assets/scenes/r07_lab.webp',
   r07_after: 'assets/scenes/r07_lab_after.webp',
+  r07_fridge_view: 'assets/scenes/r07_fridge_full.webp',
+  r07_fridge_empty: 'assets/scenes/r07_fridge_empty.webp',
   // Act 3 Assets
   r10_hall: 'assets/scenes/r10_hall.webp',
   r10_hall_after: 'assets/scenes/r10_hall_after.webp',
@@ -83,7 +85,7 @@ export const ACT_ASSETS = {
   act2: [
     'r05', 'r06', 'r06_after', 'r06_cabinet', 'r06_cabinet_empty',
     'r08', 'r08_after', 'r08_archive', 'r08_archive_empty',
-    'r09', 'r07', 'r07_after'
+    'r09', 'r07', 'r07_after', 'r07_fridge_view', 'r07_fridge_empty'
   ],
   act3: [
     'r10_hall', 'r10_hall_after', 'r10_hall_guard_grab', 'r10_hall_guard_drink', 'r10_hall_guard_collapse',
@@ -113,7 +115,8 @@ const SCENE_PREFETCH = {
   r08: ['r08', 'r08_after', 'r08_archive', 'r08_archive_empty', 'r05'],
   r08_archive: ['r08_archive', 'r08_archive_empty', 'r08'],
   r09: ['r09', 'r05'],
-  r07: ['r07', 'r07_after', 'r05'],
+  r07: ['r07', 'r07_after', 'r07_fridge_view', 'r07_fridge_empty', 'r05'],
+  r07_fridge_view: ['r07_fridge_view', 'r07_fridge_empty', 'r07'],
   r10_hall: ['r10_hall', 'r10_hall_after', 'r10_hall_guard_grab', 'r10_hall_guard_drink', 'r10_hall_guard_collapse', 'r10_lift_plate', 'r10', 'r11'],
   r10_lift_plate: ['r10_lift_plate', 'r10_hall', 'r12'],
   r10: ['r10', 'r10_after', 'r10_hall'],
@@ -442,6 +445,7 @@ export class SceneRenderer {
     else if (sceneId === 'r08') this._fxR08(ctx, state, now);
     else if (sceneId === 'r08_archive') this._fxR08Archive(ctx, state);
     else if (sceneId === 'r07') this._fxR07(ctx, state, now);
+    else if (sceneId === 'r07_fridge_view') this._fxR07FridgeView(ctx, state, now);
     else if (sceneId === 'r10_hall') this._fxR10Hall(ctx, state, now);
     else if (sceneId === 'r10_lift_plate') this._fxR10LiftPlate(ctx, state, now);
     else if (sceneId === 'r10') this._fxR10(ctx, state, now);
@@ -943,7 +947,7 @@ export class SceneRenderer {
     const f = state.flags;
     const after = this.images.r07_after;
 
-    if (f.tookBioBarcode) {
+    if (f.fridgeOpened || f.tookBioBarcode) {
       this._drawFeatheredPatch(ctx, after, 324, 294, 206, 444, 12);
     }
 
@@ -958,6 +962,25 @@ export class SceneRenderer {
     ctx.beginPath();
     ctx.arc(142, 476, 90, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+
+  _fxR07FridgeView(ctx, state, now) {
+    if (state.flags.tookBioBarcode) {
+      const empty = this.images.r07_fridge_empty;
+      if (empty && empty.complete && empty.naturalWidth > 0) {
+        ctx.drawImage(empty, 0, 0, LOGICAL_W, LOGICAL_H);
+      }
+    }
+    // Cold glacial refrigeration mist shimmer
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const mist = 0.08 + 0.04 * Math.sin(now * 0.0028);
+    const mg = ctx.createLinearGradient(0, 60, 0, 380);
+    mg.addColorStop(0, `rgba(170, 232, 250, ${mist})`);
+    mg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = mg;
+    ctx.fillRect(0, 60, LOGICAL_W, 320);
     ctx.restore();
   }
 

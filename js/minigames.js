@@ -170,27 +170,38 @@ export function openBreakerPanelModal({ powerState, openModal, onPowerChanged })
   render();
 }
 
-// ===== 3. R06 Pharmacy: Interactive 75% Alcohol Ink-Wipe Prescription Canvas =====
+// ===== 3. R06 Pharmacy: Interactive 75% Alcohol Ink-Wipe Handover Form Canvas =====
 export function openAlcoholWipeModal({ hasAlcoholSwab, alreadyWiped, openModal, closeModal, onRevealed }) {
   openModal(
-    '涂黑的药房处方单',
+    '涂黑的管制药柜交接单',
     `
     <div class="wb-container">
       <div class="wipe-wrap">
         <div class="wipe-under">
+          <div class="wipe-top-meta">
+            <span>NO. PH-2026-047</span>
+            <span>白塔药剂科 · 二级机密</span>
+          </div>
           <div class="wipe-hdr">白塔西药房 · 管制药柜交接单</div>
-          <div class="wipe-sub">夜间值班员备忘 · 严禁外泄</div>
-          <div class="wipe-code-box">药柜密码：<strong>4 9 2 6</strong></div>
-          <div class="wipe-foot">含强效氯硝西泮与特种显影剂</div>
+          <div class="wipe-sub">交班时间：23:30 · 仅限夜班主责药师核验</div>
+          <div class="wipe-code-box">
+            <span class="wipe-code-lbl">柜锁密码</span>
+            <strong>4 9 2 6</strong>
+          </div>
+          <div class="wipe-foot-row">
+            <span>品目：氯硝西泮 / UV-365 试剂</span>
+            <span>核签：周 ▉</span>
+          </div>
+          <div class="wipe-seal" aria-hidden="true"><span>白塔药剂科</span><em>管制专用章</em></div>
         </div>
-        <canvas id="wipe-canvas" width="320" height="196" class="wipe-canvas"></canvas>
+        <canvas id="wipe-canvas" width="320" height="214" class="wipe-canvas"></canvas>
       </div>
       <div id="wipe-status" class="wb-desc" style="text-align:center;">
         ${alreadyWiped
-          ? '墨迹已擦除干净，药柜密码清晰可见：<strong>4926</strong>。'
+          ? '油性墨迹已被酒精溶解干净，交接单密码清晰可见：<strong>4926</strong>。'
           : hasAlcoholSwab
-            ? '用手指或鼠标在黑色墨迹上来回擦拭，溶解油性笔涂改痕迹！'
-            : '关键数字被粗黑油性记号笔彻底涂黑了，干蹭毫无反应。'}
+            ? '用手指在黑色记号笔涂改处来回擦拭，用 75% 酒精溶解墨迹！'
+            : '关键密码栏被粗黑油性记号笔死死涂黑了，用手指干蹭毫无反应。'}
       </div>
       <div class="wb-footer-actions">
         <button id="btn-wipe-close" class="btn-dossier-secondary">收起</button>
@@ -212,19 +223,29 @@ export function openAlcoholWipeModal({ hasAlcoholSwab, alreadyWiped, openModal, 
     return;
   }
 
-  // Paint realistic thick black oil-marker blotches over the middle code band (y=72..146)
-  ctx.fillStyle = '#121214';
-  ctx.fillRect(28, 76, 264, 68);
-  // Rough marker strokes
-  ctx.strokeStyle = '#09090b';
-  ctx.lineWidth = 14;
+  // Paint realistic layered permanent oil-marker strokes with subtle bluish-black sheen over code box (y=88..162)
+  ctx.save();
+  ctx.fillStyle = '#111216';
+  ctx.fillRect(34, 92, 252, 66);
   ctx.lineCap = 'round';
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
+    ctx.strokeStyle = i % 2 === 0 ? '#0a0b0e' : '#181b24';
+    ctx.lineWidth = 12 + (i % 3) * 3;
     ctx.beginPath();
-    ctx.moveTo(26 + (i % 2) * 8, 84 + i * 10);
-    ctx.lineTo(294 - (i % 2) * 6, 86 + i * 10);
+    ctx.moveTo(28 + (i % 3) * 5, 96 + i * 8.2);
+    ctx.quadraticCurveTo(160, 91 + i * 8.5 + (i % 2 === 0 ? 3 : -3), 292 - (i % 2) * 7, 98 + i * 8);
     ctx.stroke();
   }
+  // Faint glossy permanent-marker diagonal streak
+  ctx.strokeStyle = 'rgba(130, 145, 185, 0.14)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(46, 108);
+  ctx.lineTo(270, 102);
+  ctx.moveTo(52, 134);
+  ctx.lineTo(264, 129);
+  ctx.stroke();
+  ctx.restore();
 
   let drawing = false;
   let revealed = false;
@@ -258,8 +279,8 @@ export function openAlcoholWipeModal({ hasAlcoholSwab, alreadyWiped, openModal, 
       lastSfx = now;
     }
 
-    // Check how much of the code box (x=64..256, y=84..136) has been cleared
-    const imgData = ctx.getImageData(64, 84, 192, 52).data;
+    // Check how much of the code box (x=64..256, y=96..152) has been cleared
+    const imgData = ctx.getImageData(64, 96, 192, 56).data;
     let clearPx = 0;
     const total = imgData.length / 4;
     for (let i = 3; i < imgData.length; i += 4) {
@@ -485,124 +506,253 @@ export function openXrayAlignModal({ alreadySolved, openModal, closeModal, onSol
   renderLightbox();
 }
 
-// ===== 5. R11 Director's Office: Stethoscope Mechanical Combination Safe =====
+// ===== 5. R11 Director's Office: Direct-Touch Rotatable Stethoscope Mechanical Safe =====
 export function openStethoscopeSafeModal({ openModal, closeModal, onUnlocked }) {
   const combo = [35, 12, 48];
   let step = 0; // 0, 1, 2
-  let dial = 0; // 0..59
-  let msg = '戴上听诊器缓慢转动拨盘，当声波剧烈跳动并响起清脆弹子声时按下【锁定刻度】。';
+  let dial = 0; // 0..59 integer tick
+  let visualDeg = 0; // continuous rotation angle in degrees
+  let dragging = false;
+  let lastPointerAngle = 0;
+  let msg = '手指按住黄铜刻度盘滑动旋转，听诊器声波骤升并响起“咔哒”声时点【锁定】。';
 
-  const distToTarget = () => {
-    const t = combo[step];
-    const d = Math.abs(dial - t);
+  const distToTarget = (val = dial) => {
+    const t = combo[Math.min(step, 2)];
+    const d = Math.abs(val - t);
     return Math.min(d, 60 - d);
   };
 
-  const render = () => {
-    const dist = distToTarget();
+  const buildWaveBars = (val) => {
+    const dist = distToTarget(val);
     const isHit = dist === 0;
     const isNear = dist <= 3;
-    const deg = -(dial / 60) * 360;
-
-    // Generate acoustic wave heights reflecting proximity to mechanical tumbler notch
-    const bars = Array.from({ length: 19 }, (_, i) => {
+    return Array.from({ length: 19 }, (_, i) => {
       const centerWeight = 1 - Math.abs(i - 9) / 10;
-      const amp = isHit ? 26 * centerWeight + 6 : isNear ? 12 * centerWeight + 4 : 3 + ((i * 7 + dial * 3) % 4);
-      return `<rect x="${12 + i * 14}" y="${32 - amp}" width="7" height="${amp * 2}" rx="2" fill="${isHit ? '#c9a25e' : isNear ? '#8cb8a8' : '#3a4f57'}"/>`;
+      const amp = isHit ? 16 * centerWeight + 4 : isNear ? 8 * centerWeight + 3 : 2 + ((i * 7 + val * 3) % 3);
+      return `<rect x="${12 + i * 14}" y="${22 - amp}" width="7" height="${amp * 2}" rx="2" fill="${isHit ? '#f5cf74' : isNear ? '#8cb8a8' : '#3a4f57'}"/>`;
     }).join('');
+  };
 
+  const dialTicksSvg = Array.from({ length: 60 }, (_, n) => {
+    const a = (n / 60) * Math.PI * 2 - Math.PI / 2;
+    const major = n % 5 === 0;
+    const r1 = major ? 76 : 84;
+    const r2 = 92;
+    return `<line x1="${(Math.cos(a) * r1).toFixed(1)}" y1="${(Math.sin(a) * r1).toFixed(1)}" x2="${(Math.cos(a) * r2).toFixed(1)}" y2="${(Math.sin(a) * r2).toFixed(1)}" stroke="${major ? '#efe5d1' : '#5e6d74'}" stroke-width="${major ? 2.2 : 1.1}"/>`;
+  }).join('');
+
+  const dialNumsSvg = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
+    .map((n) => {
+      const a = (n / 60) * Math.PI * 2 - Math.PI / 2;
+      const isTen = n % 10 === 0;
+      return `<text x="${(Math.cos(a) * 60).toFixed(1)}" y="${(Math.sin(a) * 60 + 4).toFixed(1)}" fill="${isTen ? '#e3bd72' : '#85969c'}" font-size="${isTen ? 11.5 : 9}" font-weight="${isTen ? 'bold' : 'normal'}" font-family="Consolas" text-anchor="middle">${n}</text>`;
+    })
+    .join('');
+
+  const buildShell = () => {
     openModal(
-      '机械转盘保险柜 · 听诊器听音破译',
+      '机械保险柜 · 听诊器滑动破译',
       `
-      <div class="wb-container">
-        <div class="wb-steps-row">
-          <span class="wb-step ${step >= 1 ? 'done' : ''}">弹子 ① ${step >= 1 ? '35 ✓' : '??'}</span>
-          <span class="wb-step ${step >= 2 ? 'done' : ''}">弹子 ② ${step >= 2 ? '12 ✓' : '??'}</span>
-          <span class="wb-step ${step >= 3 ? 'done' : ''}">弹子 ③ ${step >= 3 ? '48 ✓' : '??'}</span>
+      <div class="safe-compact">
+        <div class="wb-steps-row" id="safe-steps-row">
+          <span class="wb-step" id="safe-s0">弹子 ① ??</span>
+          <span class="wb-step" id="safe-s1">弹子 ② ??</span>
+          <span class="wb-step" id="safe-s2">弹子 ③ ??</span>
         </div>
 
-        <!-- Live Stethoscope Acoustic Waveform -->
         <div class="safe-scope-box">
-          <svg viewBox="0 0 280 64" class="safe-scope-svg">
-            <line x1="8" y1="32" x2="272" y2="32" stroke="rgba(201,162,94,0.2)" stroke-width="1"/>
-            ${bars}
+          <svg viewBox="0 0 280 44" class="safe-scope-svg" id="safe-wave-svg">
+            <line x1="8" y1="22" x2="272" y2="22" stroke="rgba(201,162,94,0.22)" stroke-width="1"/>
+            <g id="safe-wave-bars">${buildWaveBars(dial)}</g>
           </svg>
-          <div class="safe-scope-lbl">${isHit ? '★ 咔哒！清脆的金属弹子落位声！' : isNear ? '…内部齿轮传来轻微摩擦异响…' : '听诊器拾音中（缓慢旋动拨盘）'}</div>
+          <div class="safe-scope-lbl" id="safe-scope-lbl">${msg}</div>
         </div>
 
-        <!-- Rotating Brass Combination Dial -->
         <div class="safe-dial-wrap">
-          <svg viewBox="0 0 200 200" class="safe-dial-svg">
-            <!-- Top Fixed Brass Index Triangle -->
-            <polygon points="100,8 93,22 107,22" fill="#c9a25e"/>
-            <g transform="translate(100,104) rotate(${deg})">
-              <circle cx="0" cy="0" r="76" fill="#141c20" stroke="#c9a25e" stroke-width="3"/>
-              <circle cx="0" cy="0" r="52" fill="#0b1012" stroke="rgba(201,162,94,0.4)" stroke-width="1.5"/>
-              ${Array.from({ length: 60 }, (_, n) => {
-                const a = (n / 60) * Math.PI * 2 - Math.PI / 2;
-                const major = n % 5 === 0;
-                const r1 = major ? 62 : 69;
-                const r2 = 75;
-                return `<line x1="${Math.cos(a) * r1}" y1="${Math.sin(a) * r1}" x2="${Math.cos(a) * r2}" y2="${Math.sin(a) * r2}" stroke="${major ? '#e8e0cf' : '#58676e'}" stroke-width="${major ? 2 : 1}"/>`;
-              }).join('')}
-              ${[0, 10, 20, 30, 40, 50].map((n) => {
-                const a = (n / 60) * Math.PI * 2 - Math.PI / 2;
-                return `<text x="${Math.cos(a) * 44}" y="${Math.sin(a) * 44 + 4}" fill="#c9a25e" font-size="11" font-family="Consolas" text-anchor="middle">${n}</text>`;
-              }).join('')}
+          <svg viewBox="0 0 220 220" class="safe-dial-svg safe-touch-dial" id="safe-dial-svg">
+            <defs>
+              <radialGradient id="brassRim" cx="50%" cy="42%" r="54%">
+                <stop offset="0%" stop-color="#222d32"/>
+                <stop offset="82%" stop-color="#11181b"/>
+                <stop offset="100%" stop-color="#070b0d"/>
+              </radialGradient>
+            </defs>
+            <!-- Fixed Top Brass Index Pointer -->
+            <polygon points="110,4 102,19 118,19" fill="#e5be6d"/>
+            <!-- Interactive Rotating Brass Dial Rotor -->
+            <g id="safe-dial-rotor" transform="translate(110,114) rotate(${visualDeg})">
+              <circle cx="0" cy="0" r="95" fill="url(#brassRim)" stroke="#c9a25e" stroke-width="3.2"/>
+              <circle cx="0" cy="0" r="71" fill="#0a0f12" stroke="rgba(201,162,94,0.34)" stroke-width="1.3"/>
+              ${dialTicksSvg}
+              ${dialNumsSvg}
             </g>
-            <circle cx="100" cy="104" r="24" fill="#1c262b" stroke="#c9a25e" stroke-width="2"/>
-            <text x="100" y="110" fill="#f2e4c4" font-size="18" font-weight="bold" font-family="Consolas" text-anchor="middle">${String(dial).padStart(2, '0')}</text>
+            <!-- Center Direct-Tap Lock Hub Button -->
+            <g id="btn-safe-center-lock" class="safe-hub-btn" role="button" tabindex="0">
+              <circle id="safe-hub-ring" cx="110" cy="114" r="35" fill="#182226" stroke="#c9a25e" stroke-width="2.4"/>
+              <text id="safe-dial-readout" x="110" y="114" fill="#f7e8c8" font-size="21" font-weight="bold" font-family="Consolas" text-anchor="middle">00</text>
+              <text id="safe-hub-sub" x="110" y="131" fill="#c9a25e" font-size="10" font-family="serif" text-anchor="middle">点击锁定</text>
+            </g>
           </svg>
         </div>
 
-        <div class="xray-nudge-row">
-          <button class="xray-nudge safe-turn" data-delta="-5">⟲ -5</button>
-          <button class="xray-nudge safe-turn" data-delta="-1">⟲ -1</button>
-          <button class="xray-nudge safe-turn" data-delta="1">+1 ⟳</button>
-          <button class="xray-nudge safe-turn" data-delta="5">+5 ⟳</button>
-        </div>
-
-        <div class="wb-desc" style="text-align:center;font-size:12px;">${msg}</div>
-
-        <div class="wb-footer-actions">
-          <button id="btn-safe-lock" class="btn-dossier-primary" style="font-size:14px;padding:10px 26px;">锁定当前刻度 (${String(dial).padStart(2, '0')})</button>
+        <div class="safe-bottom-bar">
+          <button id="btn-safe-lock" class="btn-dossier-primary safe-lock-cta">锁定刻度 (<span id="safe-lock-num">00</span>)</button>
         </div>
       </div>
       `
     );
 
-    document.querySelectorAll('.safe-turn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        dial = (dial + Number(btn.dataset.delta) + 60) % 60;
-        const hitNow = distToTarget() === 0;
-        sound.playSafeDialTick(hitNow);
-        msg = hitNow ? '就是这个刻度！听诊器里传来清脆的“咔哒”声，立刻锁定！' : '继续轻转拨盘，留心听诊器波形的剧烈波动……';
-        render();
-      });
-    });
+    const svg = document.getElementById('safe-dial-svg');
+    const rotor = document.getElementById('safe-dial-rotor');
+    const waveBars = document.getElementById('safe-wave-bars');
+    const scopeLbl = document.getElementById('safe-scope-lbl');
+    const readout = document.getElementById('safe-dial-readout');
+    const lockNum = document.getElementById('safe-lock-num');
+    const hubRing = document.getElementById('safe-hub-ring');
+    const hubSub = document.getElementById('safe-hub-sub');
+    const btnCenter = document.getElementById('btn-safe-center-lock');
+    const btnLock = document.getElementById('btn-safe-lock');
 
-    document.getElementById('btn-safe-lock').addEventListener('click', () => {
-      if (distToTarget() === 0) {
+    const syncUI = (customMsg = null) => {
+      const dist = distToTarget(dial);
+      const isHit = dist === 0;
+      const isNear = dist <= 3;
+      const padded = String(dial).padStart(2, '0');
+
+      if (rotor) rotor.setAttribute('transform', `translate(110,114) rotate(${visualDeg.toFixed(1)})`);
+      if (waveBars) waveBars.innerHTML = buildWaveBars(dial);
+      if (readout) readout.textContent = padded;
+      if (lockNum) lockNum.textContent = padded;
+
+      if (hubRing) {
+        hubRing.setAttribute('stroke', isHit ? '#ffe082' : '#c9a25e');
+        hubRing.setAttribute('fill', isHit ? '#302514' : '#182226');
+      }
+      if (hubSub) {
+        hubSub.textContent = isHit ? '★ 立即锁定' : '点击锁定';
+        hubSub.setAttribute('fill', isHit ? '#ffe082' : '#c9a25e');
+      }
+
+      for (let i = 0; i < 3; i++) {
+        const el = document.getElementById(`safe-s${i}`);
+        if (!el) continue;
+        el.className = `wb-step ${step > i ? 'done' : ''}`;
+        el.textContent = `弹子 ${'①②③'[i]} ${step > i ? `${combo[i]} ✓` : '??'}`;
+      }
+
+      if (scopeLbl) {
+        if (customMsg) {
+          scopeLbl.textContent = customMsg;
+        } else if (isHit) {
+          scopeLbl.textContent = '★ 咔哒！清脆弹子落位声，立即锁定！';
+        } else if (isNear) {
+          scopeLbl.textContent = '…听诊器传来细微齿轮摩擦声，慢一点…';
+        } else {
+          scopeLbl.textContent = '按住外圈黄铜圆盘滑动旋转（无需翻页）';
+        }
+      }
+    };
+
+    const attemptLock = () => {
+      if (distToTarget(dial) === 0) {
         step++;
         if (step >= 3) {
           sound.playSafeOpen();
+          window.__activeMathKeyHandler = null;
           closeModal();
           onUnlocked();
           return;
         }
         sound.playUnlock();
-        msg = `第 ${step} 道弹子已落位！继续转动拨盘寻找第 ${step + 1} 道弹子声。`;
-        render();
+        if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+        syncUI(`第 ${step} 道弹子已落位！继续滑动圆盘听第 ${step + 1} 道弹子声。`);
       } else {
         sound.playError();
-        msg = '不对，刚才的刻度没有听见弹子落位声，再微调看看！';
-        render();
+        syncUI('未听见弹子落位声，继续按住黄铜外圈缓慢滑动微调！');
       }
+    };
+
+    const applyDeltaDeg = (deltaDeg) => {
+      visualDeg += deltaDeg;
+      const nextDial = ((Math.round(-visualDeg / 6) % 60) + 60) % 60;
+      if (nextDial !== dial) {
+        dial = nextDial;
+        const hitNow = distToTarget(dial) === 0;
+        sound.playSafeDialTick(hitNow);
+        if (hitNow && navigator.vibrate) navigator.vibrate(22);
+      }
+      syncUI();
+    };
+
+    const getPointerAngle = (e) => {
+      const rect = svg.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * (114 / 220);
+      return Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
+    };
+
+    svg.addEventListener('pointerdown', (e) => {
+      // Let direct tap on the center brass hub lock immediately instead of starting drag
+      if (e.target.closest && e.target.closest('#btn-safe-center-lock')) return;
+      dragging = true;
+      lastPointerAngle = getPointerAngle(e);
+      try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+      e.preventDefault();
     });
+
+    svg.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const curAngle = getPointerAngle(e);
+      let diff = curAngle - lastPointerAngle;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      lastPointerAngle = curAngle;
+      applyDeltaDeg(diff);
+      e.preventDefault();
+    });
+
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      // Snap visual dial cleanly to nearest integer notch on release
+      const snappedMod = -(dial * 6);
+      const turns = Math.round((visualDeg - snappedMod) / 360);
+      visualDeg = snappedMod + turns * 360;
+      syncUI();
+    };
+    svg.addEventListener('pointerup', endDrag);
+    svg.addEventListener('pointercancel', endDrag);
+
+    // Mouse wheel support on desktop
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      applyDeltaDeg(e.deltaY > 0 ? -6 : 6);
+    }, { passive: false });
+
+    // Keyboard arrow fine-tuning + Enter lock
+    window.__activeMathKeyHandler = (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        applyDeltaDeg(-6);
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        applyDeltaDeg(6);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        attemptLock();
+      }
+    };
+
+    btnCenter.addEventListener('click', (e) => {
+      e.stopPropagation();
+      attemptLock();
+    });
+    btnLock.addEventListener('click', attemptLock);
+
+    syncUI(msg);
   };
 
-  sound.playMetal();
-  render();
+  buildShell();
 }
 
 // ===== 6. R11 Director's Office: Red Optical Filter Oil Painting (Hidden Evidence #4) =====

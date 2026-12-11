@@ -149,7 +149,14 @@ export function getSceneHotspots(sceneId, state) {
   if (sceneId === 'r07') {
     return [
       { id: 'r07_terminal', label: f.wristbandSpoofed ? '手环写入终端（已覆写）' : '手环写入终端', rect: [56, 434, 198, 178] },
-      { id: 'r07_fridge', label: f.tookBioBarcode ? '血样冷藏柜（已开）' : '血样冷藏柜', rect: [358, 304, 132, 422] }
+      { id: 'r07_fridge', label: f.fridgeOpened || f.tookBioBarcode ? '血样冷藏柜（查看内部）' : '血样冷藏柜', rect: [358, 304, 132, 422] }
+    ];
+  }
+
+  if (sceneId === 'r07_fridge_view') {
+    if (f.tookBioBarcode) return [];
+    return [
+      { id: 'r07_fridge_barcode', label: '污染血样条码', rect: [174, 462, 208, 120] }
     ];
   }
 
