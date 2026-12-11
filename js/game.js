@@ -1,0 +1,2771 @@
+import { sound } from './audio.js';
+import { ITEMS, RECIPES, EVIDENCES } from './items.js';
+import { SceneRenderer } from './renderer.js';
+import { hitTestHotspot } from './hotspots.js';
+import { openWorkbenchInspect, openWorkbenchAssembly } from './workbench.js';
+import { openMathHintModal } from './math_gate.js';
+import {
+  openPinKeypadModal,
+  openBreakerPanelModal,
+  openAlcoholWipeModal,
+  openXrayAlignModal,
+  openStethoscopeSafeModal,
+  openWristbandSpoofModal,
+  openChamberConsoleModal,
+  openEvidenceUploadModal
+} from './minigames.js';
+
+const ROOM_META = {
+  r01: { name: '307 隔离病房', time: '01:00' },
+  r01_transom: { name: '307 气窗视角', time: '01:05' },
+  r02: { name: '3F 东侧走廊', time: '01:12' },
+  r02_locker: { name: '走廊杂物柜内', time: '01:18' },
+  r03: { name: '308 空病房', time: '01:15' },
+  r03_drawer: { name: '308 床头柜抽屉', time: '01:16' },
+  r04: { name: '3F 护士站', time: '01:24' },
+  r04_drawer: { name: '护士站办公抽屉', time: '01:25' },
+  // Act 2: 2F Medical & Diagnostics Wing
+  r05: { name: '2F 候诊与电梯厅', time: '01:35' },
+  r06: { name: '2F 西药房', time: '01:42' },
+  r06_cabinet: { name: '西药房管制药柜', time: '01:46' },
+  r08: { name: '2F 放射科 X光室', time: '01:48' },
+  r08_archive: { name: '放射科胶片抽屉', time: '01:50' },
+  r09: { name: '2F 配电设备间', time: '01:40' },
+  r07: { name: '2F 检验化验室', time: '02:02' },
+  // Act 3: 2F Administration, Security & Director Shen's Office
+  r10_hall: { name: '2F 行政安保走廊', time: '02:10' },
+  r10_lift_plate: { name: 'B1 升降机铭牌特写', time: '02:38' },
+  r10: { name: '2F 安保监控室', time: '02:18' },
+  r11: { name: '沈院长办公室', time: '02:26' },
+  r11_painting_view: { name: '《白塔全景油画》特写', time: '02:32' },
+  r11_desk_view: { name: '沈院长红木办公桌', time: '02:28' },
+  r11_safe: { name: '机械保险柜内部', time: '02:30' },
+  // Act 4: B1 Subterranean Surgical & Freight Wing
+  r12: { name: 'B1 污物转运通道', time: '02:42' },
+  r13: { name: 'B1-VIP01 预备手术室', time: '02:48' },
+  r13_cryo: { name: '低温器官转运箱', time: '02:50' },
+  r14: { name: 'B1 地下货运码头', time: '02:56' }
+};
+
+function createInitialState() {
+  return {
+    scene: 'r01',
+    inventory: [],
+    selectedItem: null,
+    combineMode: false,
+    evidences: [],
+    clues: [
+      {
+        title: '电子手环：NO.047',
+        text: '焊死在左手腕上的医用电子手环，闪烁冷绿光，标注「NO.047 | Rh(-) | 03:00 VIP」。'
+      }
+    ],
+    orderlyAt: 'nurse', // 'nurse' | 'approaching' | 'r03'
+    stealthActive: false,
+    lockerEvent: 'idle', // 'idle' | 'passing'
+    guardCutsceneStage: 'none', // 'none' | 'grab' | 'drink' | 'collapse'
+    paintingFilterOn: false,
+    r13RedLightOn: false,
+    unlockedHints: {},
+    power: { a: true, b: false, c: false, d: true }, // A:40kW CCTV, B:40kW Xray/Lab, C:60kW B1 Lift, D:40kW Lights
+    startTime: Date.now(),
+    flags: {
+      // Act 1
+      tookNote: false,
+      tookHanger: false,
+      tookWasher: false,
+      tookIvTube: false,
+      tookKey307: false,
+      door307Unlocked: false,
+      drawer308Opened: false,
+      tookTape: false,
+      tookStethoscope: false,
+      ventOpened: false,
+      tookRadio: false,
+      tookEv1: false,
+      bellTaped: false,
+      hidSuccessfully: false,
+      nurseDrawerOpened: false,
+      tookKeycard: false,
+      tookXrayA: false,
+      sawSchedule: false,
+      pcUnlocked: false,
+      stairDoorUnlocked: false,
+      enteredAct2: false,
+      // Act 2
+      powerDoorUnlocked: false,
+      tookAlcohol: false,
+      tookCotton: false,
+      tookMortar: false,
+      wipedPrescription: false,
+      pharmacyCabinetUnlocked: false,
+      tookPills: false,
+      tookUvSpray: false,
+      tookEv2: false,
+      xrayArchiveOpened: false,
+      tookXrayB: false,
+      xraySolved: false,
+      labDoorUnlocked: false,
+      sawLabTerminal: false,
+      tookBioBarcode: false,
+      // Act 3
+      enteredAct3: false,
+      druggedCoffee: false,
+      guardAsleep: false,
+      tookHighKeycard: false,
+      sawCctvReplay: false,
+      tookEv3: false,
+      directorDoorUnlocked: false,
+      safeUnlocked: false,
+      tookAdminKeycard: false,
+      tookLinmoDossier: false,
+      tookRedFilter: false,
+      tookEv4: false,
+      wristbandSpoofed: false,
+      // Act 4
+      enteredAct4: false,
+      enteredR13: false,
+      tookNitrogen: false,
+      tookCutters: false,
+      r13FilterMounted: false,
+      zhouExposed: false,
+      zhouAlarmTriggered: false,
+      tookEv5: false,
+      padlockFrozen: false,
+      sideDoorUnlocked: false,
+      dockGateUnlocked: false,
+      evidenceUploaded: false
+    }
+  };
+}
+
+let state = createInitialState();
+let guardSequenceRunning = false;
+let stealthTimerId = null;
+let stealthDeadline = 0;
+let ecgIntervalId = null;
+let bellIntervalId = null;
+let titleAnimId = null;
+let typeTimerId = null;
+let pcPinBuffer = '';
+let pcActiveTab = 'archive';
+
+// ===== DOM Elements =====
+const elTitleScreen = document.getElementById('title-screen');
+const elGameShell = document.getElementById('game-shell');
+const elEndScreen = document.getElementById('end-screen');
+const elSceneCanvas = document.getElementById('scene-canvas');
+const elSceneFade = document.getElementById('scene-fade');
+const elSceneNav = document.getElementById('scene-nav-bar');
+
+const renderer = new SceneRenderer(elSceneCanvas);
+let renderLoopId = null;
+
+function startRenderLoop() {
+  if (renderLoopId) return;
+  const tick = (now) => {
+    if (!elGameShell.classList.contains('hidden')) {
+      renderer.render(state.scene, state, now);
+    }
+    renderLoopId = requestAnimationFrame(tick);
+  };
+  renderLoopId = requestAnimationFrame(tick);
+}
+const elRoomName = document.getElementById('hud-room-name');
+const elClockTime = document.getElementById('hud-time');
+const elWristband = document.getElementById('hud-wristband');
+const elAlertBanner = document.getElementById('hud-alert-banner');
+const elAlertText = document.getElementById('hud-alert-text');
+const elAlertFill = document.getElementById('hud-alert-fill');
+const elDangerVignette = document.getElementById('danger-vignette');
+const elEvCount = document.getElementById('hud-evidence-count');
+const elInvGrid = document.getElementById('inventory-grid');
+const elBtnInspect = document.getElementById('btn-inspect-item');
+const elBtnCombine = document.getElementById('btn-combine-item');
+const elSelectedBanner = document.getElementById('selected-item-banner');
+const elSelectedName = document.getElementById('selected-item-name');
+const elSpeaker = document.getElementById('dialogue-speaker');
+const elDialogueText = document.getElementById('dialogue-text');
+const elModalBackdrop = document.getElementById('modal-backdrop');
+const elModalTitle = document.getElementById('modal-title');
+const elModalBody = document.getElementById('modal-body');
+
+// ===== Title Screen ECG Canvas Animation =====
+function startTitleEcg() {
+  const canvas = document.getElementById('title-ecg');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const midY = canvas.height / 2;
+  let x = 0;
+  const points = new Array(canvas.width).fill(midY);
+
+  function getWaveY(step) {
+    const phase = step % 130;
+    if (phase === 60) return midY - 4;
+    if (phase === 64) return midY + 4;
+    if (phase === 68) return midY - 22;
+    if (phase === 72) return midY + 18;
+    if (phase === 76) return midY - 8;
+    if (phase === 82) return midY;
+    if (phase > 92 && phase < 104) return midY - 4;
+    return midY + (Math.random() - 0.5) * 0.9;
+  }
+
+  function frame() {
+    for (let i = 0; i < 2; i++) {
+      points[x] = getWaveY(x);
+      x = (x + 1) % canvas.width;
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.beginPath();
+    ctx.strokeStyle = '#c9a25e';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < canvas.width; i++) {
+      const dist = (x - i + canvas.width) % canvas.width;
+      if (dist > 200) continue;
+      if (i === 0 || ((x - (i - 1) + canvas.width) % canvas.width) > 200) {
+        ctx.moveTo(i, points[i]);
+      } else {
+        ctx.lineTo(i, points[i]);
+      }
+    }
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.fillStyle = '#f2dfb8';
+    ctx.arc(x, points[(x - 1 + canvas.width) % canvas.width], 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    titleAnimId = requestAnimationFrame(frame);
+  }
+  frame();
+}
+
+// ===== Dialogue & Clues =====
+function say(text, speaker = '林默（内心）', style = 'normal') {
+  elSpeaker.textContent = speaker;
+  elSpeaker.className = 'dialogue-speaker';
+  if (style === 'radio') elSpeaker.classList.add('speaker-radio');
+  if (style === 'danger') elSpeaker.classList.add('speaker-danger');
+
+  if (typeTimerId) clearInterval(typeTimerId);
+  elDialogueText.textContent = '';
+  let idx = 0;
+  typeTimerId = setInterval(() => {
+    idx += 2;
+    elDialogueText.textContent = text.slice(0, idx);
+    if (idx >= text.length) {
+      elDialogueText.textContent = text;
+      clearInterval(typeTimerId);
+      typeTimerId = null;
+    }
+  }, 18);
+}
+
+function addClue(title, text) {
+  if (!state.clues.some((c) => c.title === title)) {
+    state.clues.push({ title, text });
+  }
+}
+
+function addItem(itemId) {
+  if (!state.inventory.includes(itemId)) {
+    state.inventory.push(itemId);
+    renderInventory();
+  }
+}
+
+function removeItem(itemId) {
+  state.inventory = state.inventory.filter((id) => id !== itemId);
+  if (state.selectedItem === itemId) {
+    state.selectedItem = null;
+    state.combineMode = false;
+  }
+  renderInventory();
+}
+
+function addEvidence(evId) {
+  if (!state.evidences.includes(evId)) {
+    state.evidences.push(evId);
+    sound.playEvidence();
+    elEvCount.textContent = String(state.evidences.length);
+  }
+}
+
+function updateObjective() {
+  // Top spoiler objective bar intentionally removed; hints live behind the Math Hint Gate.
+}
+
+// ===== Render Scene & Navigation =====
+function renderAll() {
+  const meta = ROOM_META[state.scene] || { name: '白塔疗养院', time: '01:00' };
+  elRoomName.textContent = meta.name;
+  elClockTime.textContent = state.flags.enteredAct2
+    ? meta.time
+    : state.flags.stairDoorUnlocked
+      ? '01:28'
+      : meta.time;
+  elEvCount.textContent = String(state.evidences.length);
+
+  if (state.flags.wristbandSpoofed) {
+    elWristband.className = 'wb-stamp status-spoofed';
+    elWristband.querySelector('.wb-text').textContent = 'NO.047 · 污染报废';
+  } else if (state.stealthActive || state.flags.stairDoorUnlocked) {
+    elWristband.className = 'wb-stamp status-danger';
+    elWristband.querySelector('.wb-text').textContent = state.flags.stairDoorUnlocked
+      ? 'NO.047 · VIP'
+      : 'NO.047 · 警戒';
+  } else {
+    elWristband.className = 'wb-stamp status-normal';
+    elWristband.querySelector('.wb-text').textContent = 'NO.047 · 待检';
+  }
+
+  renderer.hoveredSpotId = null;
+  renderNavBar();
+  renderInventory();
+  updateObjective();
+}
+
+function renderNavBar() {
+  const navs = [];
+  if (state.scene === 'r01_transom') {
+    navs.push({ label: '← 退回 307 病房', action: () => gotoScene('r01') });
+  } else if (state.scene === 'r01' && state.flags.door307Unlocked) {
+    navs.push({ label: '走出 307 → 3F 东走廊', action: () => gotoScene('r02') });
+  } else if (state.scene === 'r02_locker') {
+    if (state.lockerEvent !== 'passing') {
+      navs.push({ label: '推开柜门 → 返回 3F 走廊', action: () => gotoScene('r02') });
+    }
+  } else if (state.scene === 'r03') {
+    navs.push({ label: '← 退出 308 返回走廊', action: () => exitRoom308() });
+  } else if (state.scene === 'r03_drawer') {
+    navs.push({ label: '← 返回 308 病房', action: () => gotoScene('r03') });
+  } else if (state.scene === 'r04') {
+    navs.push({ label: '← 撤回 3F 东走廊', action: () => gotoScene('r02') });
+  } else if (state.scene === 'r04_drawer') {
+    navs.push({ label: '← 返回 3F 护士站', action: () => gotoScene('r04') });
+  } else if (state.scene === 'r02') {
+    if (!state.stealthActive) {
+      navs.push({ label: '← 返回 307 病房', action: () => gotoScene('r01') });
+    }
+    if (state.flags.stairDoorUnlocked) {
+      navs.push({
+        label: state.flags.enteredAct2 ? '↓ 返回 2F 候诊大厅' : '▸ 冲入 2F 安全楼梯门（进入第二幕）',
+        cls: 'nav-escape',
+        action: () => enterAct2FromStairs()
+      });
+    }
+  } else if (state.scene === 'r05') {
+    navs.push({ label: '↑ 返回 3F 走廊', action: () => gotoScene('r02') });
+  } else if (state.scene === 'r06' || state.scene === 'r08' || state.scene === 'r09' || state.scene === 'r07') {
+    navs.push({ label: '← 返回 2F 候诊大厅', action: () => gotoScene('r05') });
+  } else if (state.scene === 'r06_cabinet') {
+    navs.push({ label: '← 合上药柜返回西药房', action: () => gotoScene('r06') });
+  } else if (state.scene === 'r08_archive') {
+    navs.push({ label: '← 合上抽屉返回放射科', action: () => gotoScene('r08') });
+  } else if (state.scene === 'r10_hall') {
+    navs.push({ label: '← 返回 2F 候诊大厅', action: () => gotoScene('r05') });
+  } else if (state.scene === 'r10_lift_plate' || state.scene === 'r10' || state.scene === 'r11') {
+    navs.push({ label: '← 退回行政走廊', action: () => gotoScene('r10_hall') });
+  } else if (state.scene === 'r11_desk_view') {
+    navs.push({ label: '← 退回院长办公室', action: () => gotoScene('r11') });
+  } else if (state.scene === 'r11_painting_view') {
+    navs.push({ label: '← 退回院长办公室', action: () => gotoScene('r11') });
+    if (state.inventory.includes('red_filter') || state.flags.tookEv4) {
+      navs.push({
+        label: state.paintingFilterOn ? '○ 移开红光滤镜' : '◉ 罩上红色光学滤镜',
+        cls: !state.flags.tookEv4 ? 'nav-escape' : '',
+        action: () => applyOrTogglePaintingFilter()
+      });
+    }
+  } else if (state.scene === 'r11_safe') {
+    navs.push({ label: '← 合上柜门退回办公室', action: () => gotoScene('r11') });
+  } else if (state.scene === 'r12') {
+    navs.push({ label: '↑ 乘污物梯返回 2F 行政走廊', action: () => gotoScene('r10_hall') });
+  } else if (state.scene === 'r13') {
+    navs.push({ label: '← 退回 B1 污物通道', action: () => gotoScene('r12') });
+    if (state.flags.r13FilterMounted) {
+      navs.push({
+        label: state.r13RedLightOn ? '○ 无影灯切回蓝白光' : '◉ 无影灯切至红光',
+        action: () => toggleR13LampSpectrum()
+      });
+    }
+  } else if (state.scene === 'r13_cryo') {
+    navs.push({ label: '← 合上转运箱返回手术室', action: () => gotoScene('r13') });
+  } else if (state.scene === 'r14') {
+    navs.push({ label: '← 返回 VIP 预备手术室', action: () => gotoScene('r13') });
+  }
+
+  elSceneNav.innerHTML = '';
+  navs.forEach((n) => {
+    const btn = document.createElement('button');
+    btn.className = `nav-pill ${n.cls || ''}`;
+    btn.textContent = n.label;
+    btn.addEventListener('click', () => {
+      sound.playClick();
+      n.action();
+    });
+    elSceneNav.appendChild(btn);
+  });
+}
+
+let transitionTimer = null;
+
+function gotoScene(sceneId) {
+  if (state.scene === sceneId) {
+    renderAll();
+    return;
+  }
+  if (transitionTimer) clearTimeout(transitionTimer);
+  elSceneFade.classList.add('fading');
+  transitionTimer = setTimeout(() => {
+    state.scene = sceneId;
+    renderAll();
+    elSceneFade.classList.remove('fading');
+    transitionTimer = null;
+  }, 160);
+}
+
+// ===== Inventory Rendering & Interaction =====
+function renderInventory() {
+  elInvGrid.innerHTML = '';
+  const totalSlots = Math.max(6, state.inventory.length + 1);
+
+  for (let i = 0; i < totalSlots; i++) {
+    const itemId = state.inventory[i];
+    const slot = document.createElement('div');
+    if (!itemId) {
+      slot.className = 'inv-slot empty';
+      elInvGrid.appendChild(slot);
+      continue;
+    }
+
+    const item = ITEMS[itemId];
+    slot.className = 'inv-slot';
+    if (state.selectedItem === itemId) {
+      slot.classList.add('selected');
+    } else if (state.combineMode && state.selectedItem) {
+      slot.classList.add('combine-target');
+    }
+    slot.title = item.name;
+    slot.innerHTML = `
+      <div class="inv-icon">${item.icon}</div>
+      <div class="inv-label">${item.name}</div>
+    `;
+    slot.addEventListener('click', () => onInventorySlotClick(itemId));
+    slot.addEventListener('dblclick', () => {
+      state.selectedItem = itemId;
+      state.combineMode = false;
+      renderInventory();
+      openInspectModal(itemId);
+    });
+    elInvGrid.appendChild(slot);
+  }
+
+  const hasSel = Boolean(state.selectedItem);
+  elBtnInspect.disabled = !hasSel;
+  elBtnCombine.disabled = !hasSel || state.inventory.length < 2;
+  elBtnCombine.classList.toggle('active-mode', state.combineMode);
+  elBtnCombine.textContent = state.combineMode ? '点选另一物品' : '组合';
+
+  if (hasSel) {
+    elSelectedBanner.classList.remove('hidden');
+    elSelectedName.textContent = ITEMS[state.selectedItem].name;
+  } else {
+    elSelectedBanner.classList.add('hidden');
+  }
+}
+
+function onInventorySlotClick(itemId) {
+  sound.playClick();
+  if (state.combineMode && state.selectedItem && state.selectedItem !== itemId) {
+    attemptCombine(state.selectedItem, itemId);
+    return;
+  }
+  if (state.selectedItem === itemId) {
+    state.selectedItem = null;
+    state.combineMode = false;
+  } else {
+    state.selectedItem = itemId;
+    state.combineMode = false;
+    say(`已手持【${ITEMS[itemId].name}】。点击画面使用它，或点下方「检视/拆分」「组合」。`);
+  }
+  renderInventory();
+}
+
+function attemptCombine(idA, idB) {
+  state.combineMode = false;
+  renderInventory();
+  openWorkbenchAssembly(idA, idB, {
+    openModal,
+    closeModal,
+    onCraftSuccess: (recipe) => {
+      removeItem(idA);
+      removeItem(idB);
+      addItem(recipe.result);
+      state.selectedItem = recipe.result;
+      say(recipe.message);
+      renderInventory();
+    }
+  });
+}
+
+// ===== Canvas Pointer Hit-Testing & Hover Reticles =====
+elSceneCanvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  const { x, y } = renderer.clientToLogical(e.clientX, e.clientY);
+  const hit = hitTestHotspot(state.scene, state, x, y);
+  renderer.hoveredSpotId = hit ? hit.id : null;
+  elSceneCanvas.style.cursor = hit ? 'pointer' : 'default';
+});
+
+elSceneCanvas.addEventListener('pointerleave', () => {
+  renderer.hoveredSpotId = null;
+  elSceneCanvas.style.cursor = 'default';
+});
+
+elSceneCanvas.addEventListener('click', (e) => {
+  const { x, y } = renderer.clientToLogical(e.clientX, e.clientY);
+  const hit = hitTestHotspot(state.scene, state, x, y);
+  if (hit) {
+    renderer.addRipple(x, y, hit.danger ? '#d94852' : '#d6b26f');
+    handleSpotClick(hit.id);
+  } else {
+    sound.playSoftTap();
+    renderer.addRipple(x, y, 'rgba(201, 162, 94, 0.45)');
+    renderer.triggerPulse();
+  }
+});
+
+function handleSpotClick(spot) {
+  const f = state.flags;
+  const held = state.selectedItem;
+
+  switch (spot) {
+    // ----- R01: Room 307 -----
+    case 'r01_window':
+      sound.playGlassKnock();
+      say('双层防弹玻璃外焊死了粗钢筋，窗外是漆黑的深山树影。根本不可能从窗户逃走。');
+      break;
+
+    case 'r01_ecg':
+      sound.playEcgBeep();
+      say('心电监护仪显示着我的生命体征。上面贴着标签：“特级供体 047 · 严禁外伤”。');
+      break;
+
+    case 'r01_trash':
+      if (!f.tookNote) {
+        f.tookNote = true;
+        sound.playTrashBin(true);
+        addItem('prescription_note');
+        addClue('307 垃圾桶处方笺', '012号留字：别喝蓝色液体，他在 308 病房床下留了东西。');
+        say('你从垃圾桶里翻出一张【揉皱的处方笺】。');
+        renderAll();
+      } else {
+        sound.playTrashBin(false);
+        say('垃圾桶里只剩几个废弃棉球。');
+      }
+      break;
+
+    case 'r01_pillow':
+      if (!f.tookHanger) {
+        f.tookHanger = true;
+        sound.playFabricRustle(true);
+        addItem('metal_hanger');
+        say('掀开枕头，底下居然压着一只【金属衣架】。');
+        renderAll();
+      } else {
+        sound.playFabricRustle(false);
+        say('枕头底下已经空了。');
+      }
+      break;
+
+    case 'r01_bedleg':
+      if (!f.tookWasher) {
+        f.tookWasher = true;
+        sound.playScrewUnscrew();
+        addItem('metal_washer');
+        say('床脚支架的螺栓松了，你顺手拧下一块坚硬扁平的【金属垫片】。');
+        renderAll();
+      } else {
+        sound.playMetal();
+        say('这根床脚的垫片已经被拆下来了。');
+      }
+      break;
+
+    case 'r01_iv':
+      if (!f.tookIvTube) {
+        f.tookIvTube = true;
+        sound.playIvTube(true);
+        addItem('iv_tube');
+        say('输液瓶里装着淡蓝色液体。你避开瓶口，扯下了垂在架上的【输液软管】。');
+        renderAll();
+      } else {
+        sound.playIvTube(false);
+        say('淡蓝色药瓶散发着淡淡的化学苦味，还是别碰它。');
+      }
+      break;
+
+    case 'r01_transom':
+      sound.playVentRattle();
+      gotoScene('r01_transom');
+      if (!f.tookKey307) {
+        say('踮脚透过门上气窗向下望去——门外医疗推车把手上，挂着一把黄铜色的【307应急钥匙】。');
+      } else {
+        say('门外走廊空无一人，推车把手已经空了。');
+      }
+      break;
+
+    case 'transom_key':
+      if (held === 'hook_pole') {
+        f.tookKey307 = true;
+        sound.playKeyJingle();
+        removeItem('hook_pole');
+        addItem('key_307');
+        state.selectedItem = 'key_307';
+        say('稳住呼吸……成了！【带钩长杆】稳稳勾住了挂环，你拿到了【307应急钥匙】！');
+        renderAll();
+      } else if (held === 'bent_wire') {
+        sound.playVentRattle();
+        say('这截【细铁丝】太短，还差了大半臂的距离。');
+      } else if (held === 'iv_tube') {
+        sound.playVentRattle();
+        say('光靠软管勾不住钥匙环。');
+      } else {
+        sound.playVentRattle();
+        say('气窗太窄太高，光靠手根本够不到门外的推车。');
+      }
+      break;
+
+    case 'r01_door':
+      if (f.door307Unlocked) {
+        sound.playDoorOpen();
+        gotoScene('r02');
+        say('你轻轻拉开门缝，侧身滑入阴暗寂静的 3F 东侧走廊。');
+      } else if (held === 'key_307') {
+        f.door307Unlocked = true;
+        sound.playKeyUnlock();
+        removeItem('key_307');
+        say('“咔哒”一声轻响，【307应急钥匙】打开了反锁的钢门！再次点击门即可进入 3F 走廊。');
+        renderAll();
+      } else {
+        sound.playLockedDoor();
+        say('沉重的钢门从外面锁死了，门内侧没有把手，只有一个黄铜应急钥匙孔。');
+      }
+      break;
+
+    // ----- R02: 3F Corridor -----
+    case 'r02_to_307':
+      if (state.stealthActive) {
+        sound.playError();
+        say('来不及退回 307 关门了，护工就在走廊那头！快躲进旁边的【金属杂物柜】！', '林默（紧急）', 'danger');
+        return;
+      }
+      sound.playDoorOpen();
+      gotoScene('r01');
+      say('你退回了 307 隔离病房。');
+      break;
+
+    case 'r02_to_308':
+      if (state.stealthActive) {
+        sound.playError();
+        say('护工正朝 308 走来！现在进 308 就是自投罗网，快躲进【杂物柜】！', '林默（紧急）', 'danger');
+        return;
+      }
+      if (state.orderlyAt === 'r03') {
+        sound.playError();
+        say('门里传来护工烦躁的咒骂声，他正在里面修呼叫铃！趁现在快去右边的【3F 护士站】！');
+        return;
+      }
+      sound.playDoorOpen();
+      gotoScene('r03');
+      say('你溜进了没人住的 308 空病房，空气里弥漫着陈旧消毒水的味道。');
+      break;
+
+    case 'r02_locker':
+      sound.playLockerDoor();
+      if (state.stealthActive) {
+        stopStealthCountdown();
+        state.lockerEvent = 'passing';
+        renderer.startLockerPass();
+        gotoScene('r02_locker');
+        say('你闪身钻进杂物柜扣紧柜门！透过百叶窗缝，沉重的脚步声和手电光由远及近……', '林默（屏息）', 'danger');
+
+        setTimeout(() => {
+          sound.playHeartbeat();
+          say('“妈的，308 这破屋子没人怎么呼叫铃响个没完……老子刚泡好的茶！”', '巡逻护工（走廊外）', 'danger');
+        }, 1400);
+
+        setTimeout(() => {
+          sound.playDoorOpen();
+          state.lockerEvent = 'idle';
+          state.orderlyAt = 'r03';
+          state.flags.hidSuccessfully = true;
+          stopCallBellLoop();
+          addClue('调虎离山成功', '护工已被粘死的呼叫铃引去 308 室检修，3F 护士站此刻无人看守！');
+          renderAll();
+          say('“砰”的一声，护工走进了 308 病房！走廊安全了，快推开柜门潜入【3F 护士站】！');
+        }, 4300);
+      } else {
+        state.lockerEvent = 'idle';
+        gotoScene('r02_locker');
+        say('金属杂物柜内部空间刚好能藏下一个人，透过百叶窗缝可以清楚看到走廊动静。');
+      }
+      break;
+
+    case 'r02_to_nurse':
+      if (state.stealthActive) {
+        sound.playError();
+        say('护工正迎面走过来！快先躲进左边的【杂物柜】！', '林默（紧急）', 'danger');
+        return;
+      }
+      if (state.orderlyAt === 'nurse') {
+        sound.playHeartbeat();
+        say('那个手持电击棍的巡逻护工正死死盯着走廊！硬闯必被抓，必须先去 308 想办法把他引开！', '林默（警告）', 'danger');
+      } else {
+        sound.playFootstepsSneak();
+        gotoScene('r04');
+        say('你趁着护工在 308 修铃，猫着腰溜进了无人的 3F 护士站！得抓紧时间搜寻线索并解锁 2F 楼梯门。');
+      }
+      break;
+
+    case 'r02_stair_door':
+      if (state.stealthActive) {
+        sound.playMagLockDenied();
+        say('楼梯门还锁着！先躲进【杂物柜】！', '林默（紧急）', 'danger');
+        return;
+      }
+      if (f.stairDoorUnlocked) {
+        enterAct2FromStairs();
+      } else {
+        sound.playMagLockDenied();
+        say('通往 2F 的安全楼梯门亮着红灯，电磁锁已锁死。门禁控制权应该在【3F 护士站】的电脑里。');
+      }
+      break;
+
+    // ----- R03: Empty Ward 308 & Drawer Close-up -----
+    case 'r03_cabinet':
+      sound.playDrawerSlide();
+      f.drawer308Opened = true;
+      gotoScene('r03_drawer');
+      if (!f.tookTape || !f.tookStethoscope) {
+        say('你拉开老旧的金属床头柜抽屉，借着微光打量里面残留的物件。');
+      } else {
+        say('床头柜抽屉已经空了。');
+      }
+      break;
+
+    case 'r03_drawer_tape':
+      f.tookTape = true;
+      sound.playTapeRip();
+      addItem('medical_tape');
+      say('你从抽屉里拿走了一卷【医用宽胶带】。');
+      renderAll();
+      break;
+
+    case 'r03_drawer_stethoscope':
+      f.tookStethoscope = true;
+      sound.playMetal();
+      addItem('stethoscope');
+      say('你从抽屉里收起了这副冰凉的【医用听诊器】。');
+      renderAll();
+      break;
+
+    case 'r03_vent':
+      if (!f.ventOpened) {
+        if (held === 'metal_washer') {
+          f.ventOpened = true;
+          sound.playScrewUnscrew();
+          say('金属垫片正好卡进一字槽口，四颗螺丝逐一松脱！通风口盖板被卸了下来。');
+          renderAll();
+        } else {
+          sound.playVentRattle();
+          say('金属通风口被四颗一字螺丝拧得死死的，徒手抠不开。');
+        }
+      } else if (!f.tookRadio) {
+        f.tookRadio = true;
+        sound.playRadioSquelch();
+        addItem('walkie_talkie');
+        addClue('019号（对讲机）', '3 号频道里有个自称被困在下层的声音，提到护士站的护工绝不会轻易离开岗位，除非病房呼叫系统出了大动静。');
+        say(
+          '“滋滋……喂？307的新面孔？小点声，我被困在下面。护士站那个护工死守着电脑，除非有病房的呼叫铃一直响个不停，否则他绝不会离开……”',
+          '019号（对讲机）',
+          'radio'
+        );
+        renderAll();
+      } else {
+        sound.playVentRattle();
+        say('黑漆漆的通风管道深不见底，里面已经空了。');
+      }
+      break;
+
+    case 'r03_loose_tile':
+      if (!f.tookEv1) {
+        if (held === 'metal_washer') {
+          f.tookEv1 = true;
+          sound.playTilePry();
+          addEvidence('ev_012_tag');
+          addClue('隐藏罪证 #1', '从 308 床下墙砖暗洞找到 012 号失踪者周晓琳的刻字名牌。');
+          say('你撬开松动的墙砖，暗洞里藏着一枚背面刻满求救字迹的【012号病患名牌】！（已收入罪证 1/5）');
+          renderAll();
+        } else {
+          sound.playTileTap();
+          say('这块墙砖边缘已经裂开翘起，后面似乎是空的，但光靠指甲抠不动。');
+        }
+      } else {
+        sound.playTileTap();
+        say('砖洞里已经空了。');
+      }
+      break;
+
+    case 'r03_call_bell':
+      if (f.bellTaped) {
+        sound.playCallBell();
+        say('呼叫铃正在走廊里刺耳地长鸣，脚步声很快就要过来了！', '林默（紧急）', 'danger');
+      } else if (held === 'medical_tape') {
+        f.bellTaped = true;
+        sound.playTapeRip();
+        removeItem('medical_tape');
+        setTimeout(() => startCallBellLoop(), 280);
+        say('你按下紧急呼叫键并用【医用宽胶带】交叉封死！警报铃开始持续长鸣——护工马上就会过来！', '林默（紧急）', 'danger');
+        renderAll();
+      } else {
+        sound.playCallBell();
+        say('按下按钮响了两秒，一松手铃声就停了。');
+      }
+      break;
+
+    // ----- R04: Nurses' Station & Office Drawer Close-up -----
+    case 'r04_clipboard':
+      f.sawSchedule = true;
+      sound.playClipboardFlip();
+      addClue('今夜手术排班表', 'NO.047（Rh阴性 · 全器官高匹配），预订手术时间：03:00，地点：B1-VIP01 手术室。');
+      openScheduleModal();
+      break;
+
+    case 'r04_drawer':
+      sound.playDrawerSlide();
+      f.nurseDrawerOpened = true;
+      gotoScene('r04_drawer');
+      if (!f.tookKeycard || !f.tookXrayA) {
+        say('你拉开沉重的铁皮办公抽屉，里面静静躺着两样东西。');
+      } else {
+        say('护士台抽屉已经翻空了。');
+      }
+      break;
+
+    case 'r04_drawer_keycard':
+      f.tookKeycard = true;
+      sound.playPickup();
+      addItem('low_keycard');
+      addClue('低级门禁卡', '从护士站抽屉取得 LV.1 职员门禁卡，标注限 2F 设备区通行。');
+      say('你拿起了抽屉里的【低级门禁卡】。');
+      renderAll();
+      break;
+
+    case 'r04_drawer_xray':
+      f.tookXrayA = true;
+      sound.playPaper();
+      addItem('xray_a');
+      addClue('X光残片A', '撕裂的半张胸片，边角隐约有刻痕。');
+      say('你收起了那张撕裂的【X光残片A】。');
+      renderAll();
+      break;
+
+    case 'r04_computer':
+      sound.playComputerWake();
+      openComputerModal();
+      break;
+
+    // ===== ACT 2: R05 2F Lobby & Hub =====
+    case 'r05_to_r06':
+      sound.playDoorOpen();
+      gotoScene('r06');
+      say('你推门步入气味刺鼻的 2F 西药房，墙上挂着一把带密码锁的管制药柜。');
+      break;
+
+    case 'r05_to_r08':
+      sound.playDoorOpen();
+      gotoScene('r08');
+      say(state.power.b ? '2F 放射科的观片灯箱正泛着惨白的冷光。' : '2F 放射科漆黑阴冷，墙上的观片灯箱没有通电。');
+      break;
+
+    case 'r05_to_r09':
+      if (f.powerDoorUnlocked) {
+        sound.playDoorOpen();
+        gotoScene('r09');
+        say('你走进闷热潮湿的 2F 配电设备间，备用发电机低沉地运转着。');
+      } else if (held === 'low_keycard') {
+        f.powerDoorUnlocked = true;
+        sound.playCardSwipe(true);
+        say('刷卡“滴”声通过！你解锁并推开了【2F 配电设备间】的厚重铁门。');
+        gotoScene('r09');
+      } else {
+        sound.playCardSwipe(false);
+        say('厚重铁门旁的感应器亮着红灯，需要 2F 设备区门禁卡才能开启。');
+      }
+      break;
+
+    case 'r05_to_r07':
+      if (f.labDoorUnlocked) {
+        sound.playDoorOpen();
+        gotoScene('r07');
+        say('冷气扑面——你潜入了 2F 检验化验室，左侧工作台上的手环终端泛着微光。');
+      } else {
+        openPinKeypadModal({
+          title: '2F 检验化验室 · 门禁密码锁',
+          subtitle: 'LAB-2F ACCESS LOCK',
+          expectedPin: '7184',
+          openModal,
+          closeModal,
+          onSuccess: () => {
+            f.labDoorUnlocked = true;
+            addClue('化验室已解锁', '使用 X 光胸片叠影密码 7184 打开了 2F 检验化验室。');
+            say('电磁锁清脆弹开！你推开了【2F 检验化验室】的大门。');
+            gotoScene('r07');
+          }
+        });
+      }
+      break;
+
+    case 'r05_cctv':
+      sound.playClick();
+      if (state.power.a) {
+        say('天花板角落的监控摄像头亮着刺眼的红点，正死死覆盖着大厅与前方闸机。');
+      } else {
+        say('配电间断电后，这枚监控探头的红灯已经彻底熄灭了。');
+      }
+      break;
+
+    case 'r05_gate':
+      if (state.power.a && !f.guardAsleep) {
+        sound.playMagLockDenied();
+        say('头顶的监控探头正亮着红灯，前方闸机扫描手环后报红：『供体 047 禁止越界』！监控开着硬闯必会惊动保安。', '林默（警戒）', 'danger');
+      } else if (!f.sawLabTerminal || !f.tookBioBarcode) {
+        sound.playLockedDoor();
+        say('监控虽然断电了，但不能盲目硬闯安保区——2F 检验化验室里一定还藏着关于手环和转运通道的关键线索。');
+      } else if (!f.enteredAct3 && !state.inventory.includes('sleep_powder')) {
+        sound.playLockedDoor();
+        say('透过铁栅栏望去，前方安保监控室还亮着灯，值班保安正在里面。得先准备好能悄无声息放倒他的东西。');
+      } else {
+        enterAct3FromGate();
+      }
+      break;
+
+    // ===== R06: 2F Pharmacy & Medicine Cabinet =====
+    case 'r06_alcohol':
+      f.tookAlcohol = true;
+      sound.playBottleClink();
+      addItem('alcohol_bottle');
+      say('你从药房台面拿走了那瓶【75%医用酒精】。');
+      renderAll();
+      break;
+
+    case 'r06_cotton':
+      f.tookCotton = true;
+      sound.playPaper();
+      addItem('cotton_swabs');
+      say('你收起了台面上的【医用棉签】。');
+      renderAll();
+      break;
+
+    case 'r06_mortar':
+      f.tookMortar = true;
+      sound.playTileTap();
+      addItem('mortar_pestle');
+      say('你拿起了厚重的白瓷【瓷研钵】。');
+      renderAll();
+      break;
+
+    case 'r06_prescription':
+      sound.playPaper();
+      openAlcoholWipeModal({
+        hasAlcoholSwab: held === 'alcohol_swab',
+        alreadyWiped: f.wipedPrescription,
+        openModal,
+        closeModal,
+        onRevealed: () => {
+          f.wipedPrescription = true;
+          addClue('西药房药柜密码', '用酒精棉签擦去油性黑墨后，处方单显露出药柜密码：4926。');
+          say('黑色墨迹被酒精溶解，处方单上清晰显露出药柜密码：4926！');
+        }
+      });
+      break;
+
+    case 'r06_cabinet':
+      if (f.pharmacyCabinetUnlocked) {
+        sound.playLockerDoor();
+        gotoScene('r06_cabinet');
+        say(!f.tookPills || !f.tookUvSpray ? '你打开管制药柜门，查看隔板上摆放的药剂。' : '管制药柜隔板已经空了。');
+      } else {
+        openPinKeypadModal({
+          title: '西药房管制药柜 · 密码锁',
+          subtitle: 'PHARMACY VAULT',
+          expectedPin: '4926',
+          openModal,
+          closeModal,
+          onSuccess: () => {
+            f.pharmacyCabinetUnlocked = true;
+            say('密码正确！管制药柜弹开，你凑近查看里面的管制药物。');
+            gotoScene('r06_cabinet');
+          }
+        });
+      }
+      break;
+
+    case 'r06_cab_pills':
+      f.tookPills = true;
+      sound.playBottleClink();
+      addItem('sleeping_pills');
+      say('你从药柜左侧拿走了棕色药瓶【强效氯硝西泮】。');
+      renderAll();
+      break;
+
+    case 'r06_cab_spray':
+      f.tookUvSpray = true;
+      sound.playMetal();
+      addItem('uv_spray');
+      say('你从药柜右侧取下了金属喷瓶【荧光显影喷雾】。');
+      renderAll();
+      break;
+
+    case 'r06_invoice':
+      if (f.tookEv2) {
+        sound.playPaper();
+        openUvInvoiceModal();
+      } else if (held === 'uv_spray') {
+        f.tookEv2 = true;
+        sound.playSprayHiss();
+        addEvidence('ev_pharmacy');
+        addClue('隐藏罪证 #2', '荧光显影喷雾还原出空白出库单上的违禁记忆阻断剂与麻醉剂走私账单！');
+        openUvInvoiceModal();
+        say('荧光显影剂落下，空白纸面浮现出幽蓝色的非法麻醉剂走私账单！（已收入罪证 2/5）');
+        renderAll();
+      } else {
+        sound.playPaper();
+        say('一张表面空白的药房出库单，在冷光下纸面隐约有些特殊的反光涂层。');
+      }
+      break;
+
+    // ===== R08: 2F Radiology X-Ray Room & Archive Drawer =====
+    case 'r08_archive':
+      sound.playDrawerSlide();
+      f.xrayArchiveOpened = true;
+      gotoScene('r08_archive');
+      say(f.tookXrayB ? '放射科归档抽屉里只剩几张泛黄的旧牛皮纸袋。' : '你拉开生锈的胶片归档抽屉，里面静静躺着半张撕裂的胸片。');
+      break;
+
+    case 'r08_archive_xrayb':
+      f.tookXrayB = true;
+      sound.playPaper();
+      addItem('xray_b');
+      say('你从归档抽屉取出了右侧的【X光残片B】。');
+      renderAll();
+      break;
+
+    case 'r08_lightbox':
+      if (!state.power.b) {
+        sound.playClick();
+        say('观片灯箱开关按下去毫无反应，这条线路目前处于断电状态。');
+      } else if (f.xraySolved) {
+        sound.playClick();
+        openXrayAlignModal({ alreadySolved: true, openModal, closeModal, onSolved: () => {} });
+      } else if (state.inventory.includes('xray_a') && state.inventory.includes('xray_b')) {
+        sound.playFilmSlide();
+        openXrayAlignModal({
+          alreadySolved: false,
+          openModal,
+          closeModal,
+          onSolved: () => {
+            f.xraySolved = true;
+            addClue('化验室门禁密码', '将 X光残片A 与 X光残片B 在通电灯箱对齐后，透光显影出密码：7184。');
+            say('两半胸片在观片灯箱上严丝合缝！肋骨阴影透光拼出了四位密码：7184！');
+          }
+        });
+      } else if (state.inventory.includes('xray_a') || state.inventory.includes('xray_b')) {
+        sound.playClick();
+        say('灯箱已经亮起，但手里目前只有半张撕裂的胸片，拼不出完整影像。');
+      } else {
+        sound.playClick();
+        say('通电后的观片灯箱泛着均匀惨白的冷光，适合用来透视 X 光胶片。');
+      }
+      break;
+
+    // ===== R09: 2F Power Room =====
+    case 'r09_panel':
+      openBreakerPanelModal({
+        powerState: state.power,
+        openModal,
+        onPowerChanged: (key, isOn) => {
+          if (key === 'a' && !isOn) {
+            addClue('2F 监控已断开', '配电间切断了 A 路供电，2F 走廊监控摄像头已停止工作。');
+            say('A 路断开！2F 走廊监控摄像头已经熄灭，大厅传来了值班保安烦躁拍打监控台的闷响。');
+          } else if (key === 'b' && isOn) {
+            addClue('放射科灯箱已通电', 'B 路已接通供电，2F 放射科观片灯箱与化验室恢复电力。');
+            say('B 路供电恢复！隔壁放射科方向传来灯管启动的轻微嗡鸣。');
+          } else if (key === 'c' && isOn) {
+            addClue('B1 升降机已通电', 'C 路（60kW）已接通，行政走廊右侧的 B1 污物隔离升降机恢复电力待命。');
+            say('C 路供电接通！行政走廊尽头的 B1 污物隔离升降机传来钢缆启动的低沉轰鸣。');
+          }
+          renderAll();
+        }
+      });
+      break;
+
+    // ===== R07: 2F Clinical Lab =====
+    case 'r07_terminal': {
+      sound.playComputerWake();
+      const firstSeen = !f.sawLabTerminal;
+      f.sawLabTerminal = true;
+      addClue('手环写入终端情报', '篡改手环状态需【化验室管理员密钥卡】（在 2F 行政区沈院长办公室）；烈性污染报废体将直通 B1 污物隔离电梯。');
+      openWristbandSpoofModal({
+        hasAdminKey: state.inventory.includes('admin_keycard'),
+        hasBioBarcode: state.inventory.includes('biohazard_barcode'),
+        alreadySpoofed: f.wristbandSpoofed,
+        openModal,
+        closeModal,
+        onSpoofSuccess: () => {
+          f.wristbandSpoofed = true;
+          addClue('手环已伪造为烈性污染报废', '电子手环 NO.047 已被强制覆写为「报废：烈性病原体污染」，可触发 B1 污物隔离升降机自动放行协议！');
+          say('蜂鸣声骤然变调！你的手环已被改写为【报废：烈性病原体污染】！去配电间给 C 路通电，就能坐 B1 污物隔离升降机直通地下了！', '林默（孤注一掷）', 'radio');
+          renderAll();
+        }
+      });
+      if (firstSeen) {
+        say('“原内部员工工号 A-0█”……我以前真的在这里工作过？！要想改写手环，必须潜入 2F 行政安保区和院长办公室！', '林默（震惊）', 'danger');
+      }
+      break;
+    }
+
+    case 'r07_fridge':
+      if (!f.tookBioBarcode) {
+        f.tookBioBarcode = true;
+        sound.playDoorOpen();
+        addItem('biohazard_barcode');
+        addClue('污染血样条码', '从化验室冷藏柜撕下「烈性病原体污染 · 立即报废转运 B1」的废弃血样条码。');
+        say('你拉开冒着冷气的血样冷藏柜门，撕下了中层架子上那枚黄黑色的【污染血样条码】。');
+        renderAll();
+      } else {
+        sound.playDoorOpen();
+        say('冷藏柜里冷雾弥漫，一排排带编号的深红血样试管令人不寒而栗。');
+      }
+      break;
+
+    // ===== ACT 3: R10_HALL Administration & Security Hallway =====
+    case 'r10_coffee':
+      if (f.druggedCoffee) {
+        sound.playGlassKnock();
+        say('滚烫的黑咖啡里已经悄无声息溶入了【无味催眠药粉】，表面看不出任何端倪。');
+      } else if (held === 'sleep_powder') {
+        f.druggedCoffee = true;
+        sound.playPowderPour();
+        removeItem('sleep_powder');
+        addClue('热咖啡已下药', '已将无味催眠药粉溶入监控室外茶几上的热咖啡中。');
+        say('你将【无味催眠药粉】轻轻抖入热咖啡，药粉遇热瞬间化得无影无踪。现在只要引保安出来端走这杯咖啡……');
+        renderAll();
+      } else {
+        sound.playGlassKnock();
+        say('茶几上摆着一杯还冒着热气的黑咖啡，杯身印着值班安保室编号。');
+      }
+      break;
+
+    case 'r10_bell':
+      sound.playServiceBell();
+      if (f.guardAsleep) {
+        say('清脆的铜铃在走廊里荡开回声，倒在门缝前的保安却纹丝不动，鼾声震天。');
+      } else if (f.druggedCoffee) {
+        if (guardSequenceRunning) return;
+        guardSequenceRunning = true;
+        say('“叮——！”你按响墙上的黄铜呼叫铃，迅速闪身贴紧走廊暗处……', '林默（屏息）', 'danger');
+        setTimeout(() => {
+          state.guardCutsceneStage = 'grab';
+          renderer.triggerGuardCutsceneTransition('r10_hall', false);
+          sound.playDoorOpen();
+          sound.playFootstepsSneak();
+          renderAll();
+          say('监控室门猛地推开！值班保安骂骂咧咧探出身，伸手抓起茶几上的热咖啡：“谁大晚上乱按铃？算了，先喝口提提神……”', '值班保安', 'danger');
+        }, 900);
+        setTimeout(() => {
+          state.guardCutsceneStage = 'drink';
+          renderer.triggerGuardCutsceneTransition('r10_hall_guard_grab', false);
+          sound.playCoffeeSip();
+          renderAll();
+          say('他靠着门框端起瓷杯大口灌下热咖啡，随即揉了揉额角喃喃道：“嘶……今天这咖啡后劲怎么这么冲，眼皮子直打架……”', '值班保安', 'danger');
+        }, 2800);
+        setTimeout(() => {
+          state.guardCutsceneStage = 'collapse';
+          renderer.triggerGuardCutsceneTransition('r10_hall_guard_drink', true);
+          sound.playMugDrop();
+          sound.playGuardCollapse();
+          guardSequenceRunning = false;
+          f.guardAsleep = true;
+          addClue('安保监控室已失守', '值班保安喝下掺药热咖啡后已昏倒在监控室门前，咖啡洒了一地，监控室门大敞着。');
+          renderAll();
+          say('“哐当——咚！”瓷杯摔落在地溅起一滩黑咖啡，保安重重栽倒在门缝前彻底昏死！监控室的门敞开了，快进去！');
+        }, 4800);
+      } else {
+        say('清脆的铃声刚落，门后传来保安不耐烦的吼声：“监控都断电了别瞎按铃，再吵我出来查岗了！”——没做准备别硬把他引出来。', '林默（退后）', 'danger');
+      }
+      break;
+
+    case 'r10_sleeping_guard':
+      sound.playSoftTap();
+      say('值班保安仰面昏睡在湿冷的瓷砖上，呼吸沉重均匀，脚边翻倒的瓷杯还残余着一点咖啡渍。短时间内绝不会醒来。');
+      break;
+
+    case 'r10_to_security':
+      if (!f.guardAsleep) {
+        sound.playLockedDoor();
+        say('厚重的安保门反锁着，门缝里透出监控屏冷光和保安踱步的脚步声，强行破门必被制服。', '林默（警戒）', 'danger');
+      } else {
+        sound.playDoorOpen();
+        gotoScene('r10');
+        say('你跨过门缝前昏睡的保安，闪身潜入安保监控室——满墙 CRT 屏幕闪烁着幽蓝雪花。');
+      }
+      break;
+
+    case 'r10_to_director':
+      if (f.directorDoorUnlocked) {
+        sound.playDoorOpen();
+        gotoScene('r11');
+        say('沉重的红木双开门敞开，沈院长办公室里弥漫着昂贵雪茄与消毒液交织的压迫感。');
+      } else if (held === 'high_keycard') {
+        f.directorDoorUnlocked = true;
+        sound.playCardSwipe(true);
+        say('滴——绿灯亮起！【高级安保门禁卡】解开了沈院长办公室的加密门锁。');
+        gotoScene('r11');
+      } else {
+        sound.playCardSwipe(false);
+        say('气派的红木双开门配有 LV.3 行政加密刷卡锁，普通的低级门禁卡无法通过。');
+      }
+      break;
+
+    case 'r10_b1_lift':
+      sound.playFootstepsSneak();
+      gotoScene('r10_lift_plate');
+      if (state.power.c && f.wristbandSpoofed) {
+        say('B1 污物升降机的手环感应区正亮着刺眼的放行脉冲光——抬起伪造好的手腕贴上去吧！');
+      } else {
+        say('你凑近这扇重型铅封钢门，仔细打量门板上的黄黑生化铭牌与下方的手环感应区。');
+      }
+      break;
+
+    case 'r10_plate_sign':
+      sound.playMetal();
+      addClue('B1 污物升降机铭牌', '铭牌标注：独立供电回路 C 路（60 kW）；检测到「烈性病原体污染报废体」手环自动放行并驱离安保；正常供体严禁乘入。');
+      say('黄黑警示铭牌写得一清二楚：独立回路 C 路（60 kW），仅对「烈性病原体污染报废体」自动放行并驱离安保。');
+      break;
+
+    case 'r10_plate_scanner':
+      if (!state.power.c && !f.wristbandSpoofed) {
+        sound.playLockedDoor();
+        say('感应区玻璃彻底黑屏熄火——上方铭牌写着独立供电回路 C 路（60 kW），而且正常供体手环也不被放行。');
+      } else if (!state.power.c) {
+        sound.playLockedDoor();
+        say('手环已经伪造为烈性污染报废状态，但感应器没有通电！得先回 2F 配电设备间开启【C 路（60kW）】。');
+      } else if (!f.wristbandSpoofed) {
+        sound.playMagLockDenied();
+        say('感应器扫描你手腕后红灯狂闪拒载：『正常供体 047 · 严禁乘入污物隔离梯』！必须先回 2F 化验室改写手环状态。', '林默（受阻）', 'danger');
+      } else {
+        enterAct4FromLift();
+      }
+      break;
+
+    // ===== R10: 2F Security Monitoring Room =====
+    case 'r10_monitors':
+      sound.playComputerWake();
+      f.sawCctvReplay = true;
+      addClue('监控录像：半年前的自己', 'ARCHIVE_2026-06-14 拍下穿白大褂、戴 A-09 工牌的林默深夜潜入档案室拷贝账本，被保安围捕注射逆行性记忆阻断剂。');
+      openCctvReplayModal();
+      break;
+
+    case 'r10_guard_card':
+      f.tookHighKeycard = true;
+      sound.playPickup();
+      addItem('high_keycard');
+      addClue('高级安保门禁卡', '从监控控制台桌面顺走的 LV.3 门禁卡，可开启 2F 沈院长办公室。');
+      say('你从空荡荡的监控控制台桌面拿起那张镶铜边的【高级安保门禁卡】。');
+      renderAll();
+      break;
+
+    case 'r10_server_usb':
+      f.tookEv3 = true;
+      sound.playUsbPull();
+      addEvidence('ev_cctv_usb');
+      addClue('隐藏罪证 #3', '从监控主机背面拔出加密备份U盘：完整记录夜间无牌冷链车转运低温箱录像与半年前抓捕档案。');
+      say('你俯身从服务器机箱背面拔下了闪着微光的【夜间冷链监控U盘】！（已收入罪证 3/5）');
+      renderAll();
+      break;
+
+    // ===== R11: Director Shen's Office, Desk Close-up, Painting Close-up & Wall Safe =====
+    case 'r11_lamp':
+      sound.playFootstepsSneak();
+      gotoScene('r11_desk_view');
+      say('你俯身靠近绿玻璃台灯笼罩的红木办公桌——桌垫上摊着沈院长的私人备忘，右侧摆着半瓶琥珀色威士忌与水晶杯。');
+      break;
+
+    case 'r11_desk_memo':
+      sound.playPaper();
+      addClue('沈院长私人备忘', '1. 保险柜内红光滤镜片绝不可与白塔油画同时示人。 2. 047号（原A-09）阻断剂量加倍，03:00准时送入B1-VIP01。');
+      say('“保险柜内红光滤镜片绝不可与白塔油画同时示人；047号（原A-09）阻断剂量加倍，03:00准时送入B1-VIP01”……沈院长果然把秘密藏在那幅画里！');
+      break;
+
+    case 'r11_desk_whiskey':
+      sound.playGlassKnock();
+      say('昂贵的切面水晶酒瓶和酒杯里还剩着琥珀色威士忌，冰块尚未化尽——沈院长刚离开不久，得速战速决。');
+      break;
+
+    case 'r11_safe':
+      if (f.safeUnlocked) {
+        sound.playLockerDoor();
+        gotoScene('r11_safe');
+        say(!f.tookAdminKeycard || !f.tookLinmoDossier || !f.tookRedFilter
+          ? '沉重的钢门敞开着，昏暗的机械保险柜隔层里静静放着几件绝密物件。'
+          : '机械保险柜隔层已经空空如也。');
+      } else if (held === 'stethoscope') {
+        openStethoscopeSafeModal({
+          openModal,
+          closeModal,
+          onUnlocked: () => {
+            f.safeUnlocked = true;
+            addClue('院长保险柜已破译', '用医用听诊器听音破译了沈院长办公室墙面机械保险柜（刻度 35-12-48）。');
+            say('三道沉重钢栓应声缩回！墙面机械保险柜“轰”地弹开了一条门缝！');
+            gotoScene('r11_safe');
+          }
+        });
+      } else {
+        sound.playMetal();
+        say('嵌在红木墙板里的厚重机械转盘保险柜，没有任何电子按键——得找件能放大内部弹子落位微响的工具贴上去听。');
+      }
+      break;
+
+    case 'r11_safe_admincard':
+      f.tookAdminKeycard = true;
+      sound.playPickup();
+      addItem('admin_keycard');
+      addClue('化验室管理员密钥卡', '沈院长保险柜里的红金双色硬件授权卡，可解锁 2F 化验室手环写入终端。');
+      say('你拿起了保险柜左侧的红金【管理员密钥卡】！拿着它和污染血样条码回 2F 化验室，就能改写手环了！');
+      renderAll();
+      break;
+
+    case 'r11_safe_dossier':
+      f.tookLinmoDossier = true;
+      sound.playPaper();
+      addItem('linmo_dossier');
+      addClue('绝密档案·工号 A-09', '你并非无辜体检受害者——半年前你是潜入白塔取证的卧底调查记者（工号 A-09 林默），被捕后遭强行抹除记忆并编为 047 号供体！原外科主任周明远也因拒绝配合而被关在 B1！');
+      renderAll();
+      openInspectModal('linmo_dossier');
+      say('封皮上的照片赫然就是你自己——半年前的卧底记者 A-09 林默！原来我不是失忆的猎物，我是回来讨债的调查者！', '林默（记忆苏醒）', 'danger');
+      break;
+
+    case 'r11_safe_filter':
+      f.tookRedFilter = true;
+      sound.playGlassKnock();
+      addItem('red_filter');
+      say('你从保险柜右侧收起了这枚黄铜边框的【红色光学滤镜片】。');
+      renderAll();
+      break;
+
+    case 'r11_painting':
+      sound.playFootstepsSneak();
+      gotoScene('r11_painting_view');
+      if (state.paintingFilterOn) {
+        say('透过 650nm 红色光学滤镜，画布上的境外黑市买家离岸汇款名单清晰得触目惊心。');
+      } else {
+        say('你凑近端详这幅《白塔全景油画》——天空被厚重刺目的猩红油彩反复涂抹，红漆底层隐约压着细密的暗色字痕。');
+      }
+      break;
+
+    case 'r11_paint_canvas':
+      applyOrTogglePaintingFilter();
+      break;
+
+    // ===== ACT 4: R12 B1 Biohazard Utility Tunnel =====
+    case 'r12_nitrogen':
+      f.tookNitrogen = true;
+      sound.playMetal();
+      addItem('liquid_nitrogen');
+      say('你从结满冰霜的铁架上抱起一罐冰冷刺骨的【便携液氮罐】（-196℃）。');
+      renderAll();
+      break;
+
+    case 'r12_cutters':
+      f.tookCutters = true;
+      sound.playMetal();
+      addItem('bolt_cutters');
+      say('你从货架下层抄起那把沉甸甸的红柄【重型断线钳】。');
+      renderAll();
+      break;
+
+    case 'r12_to_r13': {
+      sound.playDoorOpen();
+      const firstEnter = !f.enteredR13;
+      f.enteredR13 = true;
+      gotoScene('r13');
+      if (firstEnter) {
+        setTimeout(() => {
+          sound.playRadioSquelch();
+          say(
+            '“滋滋……林默——不对，047号！你终于下来了！快按左墙的蓝色释放键救我出去，沈院长的人马上就到！”……等等，他怎么会脱口而出叫出我的真名？！',
+            '019号（露馅！）',
+            'danger'
+          );
+        }, 320);
+      } else {
+        say('你回到阴冷刺骨的 B1-VIP01 预备手术室。');
+      }
+      break;
+    }
+
+    // ===== R13: B1-VIP01 Operating Room & Cryo Cooler Close-up =====
+    case 'r13_lamp':
+      if (f.r13FilterMounted) {
+        toggleR13LampSpectrum();
+      } else if (held === 'red_filter' || state.inventory.includes('red_filter')) {
+        f.r13FilterMounted = true;
+        state.r13RedLightOn = true;
+        f.zhouExposed = true;
+        sound.playGlassKnock();
+        addClue(
+          '无影灯双色密码与周明远现形',
+          '蓝白冷光在左墙显影【85】，650nm红光在右墙显影【29】→ 货运总门密码 8529！同时红光穿透单向玻璃，照出“019号”竟是血衣外科主任周明远！'
+        );
+        renderAll();
+        say(
+          '650nm 红光滤镜罩上无影灯的瞬间，单向玻璃轰然透明！里面根本不是什么病友，而是满手血污的原主刀主任【周明远】！同时右侧瓷砖墙赫然显影出猩红数字【29】！',
+          '林默（识破骗局！）',
+          'danger'
+        );
+      } else {
+        sound.playClick();
+        say('冰冷的蓝白无影灯照出左侧瓷砖墙上隐约浮现的暗青色数字【85】，但单向黑镜玻璃依旧反光看不清里面那张脸。');
+      }
+      break;
+
+    case 'r13_chamber':
+      sound.playClick();
+      openChamberConsoleModal({
+        zhouExposed: f.zhouExposed,
+        alarmTriggered: f.zhouAlarmTriggered,
+        openModal,
+        closeModal,
+        onReleaseZhou: () => triggerBadEndingZhou(),
+        onTriggerLockdownAlarm: () => {
+          f.zhouAlarmTriggered = true;
+          addClue('声东击西：调离码头守卫', '锁死隔离舱并拉响高危逃逸警报，周明远暴走砸窗，成功将 B1 货运码头的两名武装守卫引回手术室！');
+          renderAll();
+          say('刺耳的警报声响彻地下层！周明远在死锁的防弹玻璃后暴怒嘶吼，外头码头的武装守卫正端枪狂奔而来——立刻从右侧应急侧门脱身！', '林默（反杀成功）', 'radio');
+        }
+      });
+      break;
+
+    case 'r13_cryo_box':
+      sound.playLockerDoor();
+      gotoScene('r13_cryo');
+      if (!f.tookEv5) {
+        say('你拨开白蓝器官低温转运箱的锁扣掀开盖板，冷雾散开，泡沫夹层暗格里静静躺着一块黑金芯片！');
+      } else {
+        say('低温器官转运箱的泡沫暗格已经空了。');
+      }
+      break;
+
+    case 'r13_cryo_chip':
+      f.tookEv5 = true;
+      sound.playPickup();
+      addEvidence('ev_master_chip');
+      addClue('隐藏罪证 #5', '从 B1 手术室低温器官转运箱夹层取得【三年核心配型总账芯片 MASTER-047】！');
+      renderAll();
+      say(`你取出冰凉的黑金【三年核心配型总账芯片】！（已收入罪证 ${state.evidences.length}/5）`);
+      break;
+
+    case 'r13_side_door':
+      if (f.sideDoorUnlocked) {
+        if (!f.zhouAlarmTriggered) {
+          sound.playHeartbeat();
+          say('门外传来沉重脚步与拉动枪栓的脆响！外头货运码头还有两名武装守卫把守，必须先在左墙隔离舱制造大动静把他们引开！', '林默（警告）', 'danger');
+        } else {
+          sound.playDoorOpen();
+          gotoScene('r14');
+          say('趁武装守卫被警报引走，你闪身溜进空无一人的【B1 地下货运码头】！左边是紧急卫星通信站，正前方就是逃生总门！');
+        }
+      } else if (f.padlockFrozen) {
+        if (held === 'bolt_cutters') {
+          f.sideDoorUnlocked = true;
+          sound.playPadlockSnap();
+          removeItem('bolt_cutters');
+          addClue('应急侧门已破开', '重型断线钳一举剪碎了被液氮极寒冻脆的工业大铁锁，通往 B1 货运码头的侧门已敞开。');
+          renderAll();
+          say('“咔嚓——哗啦！”冻得脆如玻璃的粗铁锁在重型断线钳下瞬间崩碎！右侧应急侧门弹开了一条缝。');
+        } else {
+          sound.playMetal();
+          say('这把铁锁已被液氮冻得结满厚霜、脆如薄冰，现在用重型剪钳就能一举剪断！');
+        }
+      } else if (held === 'liquid_nitrogen') {
+        f.padlockFrozen = true;
+        sound.playNitrogenFreeze();
+        removeItem('liquid_nitrogen');
+        renderAll();
+        say('嘶——！-196℃ 液氮白雾喷涌而出，厚重的工业粗铁锁瞬间结满白霜，内部金属传来细密的脆裂声！');
+      } else if (held === 'bolt_cutters') {
+        sound.playMetal();
+        say('淬火防剪粗铁锁太硬了，直接用断线钳咬上去纹丝不动——必须先用极低温把它冻脆。');
+      } else {
+        sound.playLockedDoor();
+        say('通往 B1 地下货运码头的应急侧门被一条粗铁链与厚重防剪铁锁死死拴住。');
+      }
+      break;
+
+    // ===== R14: B1 Underground Freight Dock (Final Escape & Multi-Endings) =====
+    case 'r14_comm':
+      openEvidenceUploadModal({
+        evidences: state.evidences,
+        allEvidencesMeta: EVIDENCES,
+        alreadyUploaded: f.evidenceUploaded,
+        openModal,
+        closeModal,
+        onUploaded: () => {
+          f.evidenceUploaded = true;
+          addClue('全部 5 份核心铁证已上传', '卫星加密链路已将白塔疗养院全部犯罪铁证同步送达专案组与新闻媒体！');
+          renderAll();
+          say('全部 5 份铁证已加密传出！专案组回执确认警力已封锁盘山公路——立刻开启货运总门迎接破晓！', '林默（铁证如山）', 'radio');
+        }
+      });
+      break;
+
+    case 'r14_keypad':
+      if (f.dockGateUnlocked) {
+        sound.playClick();
+        say('货运总门已经轰隆升起，门外就是风雪漫天的破晓山道！');
+      } else {
+        openPinKeypadModal({
+          title: 'B1 货运逃生总门 · 应急密码锁',
+          subtitle: 'B1 FREIGHT EXIT GATE',
+          expectedPin: '8529',
+          openModal,
+          closeModal,
+          onSuccess: () => {
+            f.dockGateUnlocked = true;
+            sound.playShutterRoll();
+            addClue('B1 货运总门已开启', '输入手术室双色光拼出的密码 8529，沉重的卷帘总门升起，露出漫天飞雪的破晓山道！');
+            renderAll();
+            say('轰隆隆——巨型钢制卷帘门缓缓升起，冰冷清冽的破晓风雪扑面而来！');
+          }
+        });
+      }
+      break;
+
+    case 'r14_gate':
+      if (!f.dockGateUnlocked) {
+        sound.playLockedDoor();
+        say('沉重的货运逃生卷帘门紧闭着，需要在右侧墙面的密码锁输入 4 位应急开启密码。');
+      } else if (state.evidences.length >= 5 && f.evidenceUploaded) {
+        sound.playPoliceSiren();
+        triggerTrueEnding();
+      } else {
+        sound.playUnlock();
+        triggerNormalEnding();
+      }
+      break;
+  }
+}
+
+// ===== Stealth Sequence Logic =====
+function startCallBellLoop() {
+  stopCallBellLoop();
+  sound.playCallBell();
+  bellIntervalId = setInterval(() => {
+    sound.playCallBell();
+  }, 1900);
+}
+
+function stopCallBellLoop() {
+  if (bellIntervalId) {
+    clearInterval(bellIntervalId);
+    bellIntervalId = null;
+  }
+}
+
+function exitRoom308() {
+  sound.playDoorOpen();
+  gotoScene('r02');
+  if (state.flags.bellTaped && state.orderlyAt === 'nurse') {
+    setTimeout(() => {
+      if (state.scene === 'r02' && state.orderlyAt === 'nurse') {
+        startStealthCountdown(7500);
+      }
+    }, 200);
+  } else {
+    say('你回到了 3F 东侧走廊。');
+  }
+}
+
+function startStealthCountdown(durationMs) {
+  stopStealthCountdown();
+  state.stealthActive = true;
+  stealthDeadline = Date.now() + durationMs;
+  elAlertBanner.classList.remove('hidden');
+  elDangerVignette.classList.remove('hidden');
+  elAlertText.textContent = '脚步声正快速逼近！快找地方藏身！';
+  renderAll();
+  say('不好！走廊尽头传来急促的脚步声与手电光！走廊里必须立刻找地方藏起来！', '林默（紧急）', 'danger');
+  sound.playHeartbeat();
+
+  let beatTick = 0;
+  stealthTimerId = setInterval(() => {
+    const left = Math.max(0, stealthDeadline - Date.now());
+    const pct = (left / durationMs) * 100;
+    elAlertFill.style.width = `${pct}%`;
+
+    beatTick++;
+    if (beatTick % 8 === 0) {
+      sound.playHeartbeat();
+    }
+
+    if (left <= 0) {
+      stopStealthCountdown();
+      stopCallBellLoop();
+      triggerBadEndingCaught();
+    }
+  }, 100);
+}
+
+function stopStealthCountdown() {
+  state.stealthActive = false;
+  if (stealthTimerId) {
+    clearInterval(stealthTimerId);
+    stealthTimerId = null;
+  }
+  elAlertBanner.classList.add('hidden');
+  elDangerVignette.classList.add('hidden');
+}
+
+// ===== Modals: Inspect / Schedule / Computer / Notebook / Evidence =====
+function openModal(title, htmlContent) {
+  elModalTitle.textContent = title;
+  elModalBody.innerHTML = htmlContent;
+  elModalBackdrop.classList.remove('hidden');
+}
+
+function closeModal() {
+  window.__activeMathKeyHandler = null;
+  const vid = elModalBody.querySelector('video');
+  if (vid) {
+    try { vid.pause(); } catch (_) {}
+    sound.duckBgm(false);
+  }
+  elModalBackdrop.classList.add('hidden');
+  elModalBody.innerHTML = '';
+}
+
+function toggleR13LampSpectrum() {
+  sound.playClick();
+  state.r13RedLightOn = !state.r13RedLightOn;
+  renderAll();
+  if (state.r13RedLightOn) {
+    say('切至 650nm 红光：单向玻璃后血衣【周明远】面目狰狞，右墙猩红数字【29】清晰显现。');
+  } else {
+    say('切回蓝白冷光：左侧瓷砖墙上暗青色数字【85】清晰浮现（拼合密码：8529）。');
+  }
+}
+
+function applyOrTogglePaintingFilter() {
+  const f = state.flags;
+  const hasFilter = state.selectedItem === 'red_filter' || state.inventory.includes('red_filter');
+  if (!hasFilter && !f.tookEv4) {
+    sound.playPaper();
+    say('厚重的猩红色油彩把底层掩得严严实实，单凭肉眼根本辨认不出隐藏的字迹。');
+    return;
+  }
+  sound.playGlassKnock();
+  state.paintingFilterOn = !state.paintingFilterOn;
+  if (state.paintingFilterOn) {
+    renderer.triggerRedFilterReveal();
+    if (!f.tookEv4) {
+      f.tookEv4 = true;
+      addEvidence('ev_buyers');
+      addClue('隐藏罪证 #4', '用 650nm 红色光学滤镜片滤除《白塔全景油画》表层猩红颜料，获取境外黑市买家离岸汇款名单！');
+      say('650nm 红色光学滤镜罩上画布的一瞬，厚重猩红颜料骤然透明，境外黑市买家汇款名单赫然浮现！（已收入罪证 4/5）');
+    } else {
+      say('重新罩上【红色光学滤镜片】，猩红油彩下的境外黑市买家汇款名单再次清晰显现。');
+    }
+  } else {
+    say('你移开红色光学滤镜片，画布重新恢复为浓重诡异的血色晚霞。');
+  }
+  renderAll();
+}
+
+function openInspectModal(itemId) {
+  openWorkbenchInspect(itemId, {
+    openModal,
+    closeModal,
+    onTransformItem: (fromId, toId, msg) => {
+      removeItem(fromId);
+      addItem(toId);
+      state.selectedItem = toId;
+      say(msg);
+      renderInventory();
+    },
+    onCallRadio: () => triggerRadioHint()
+  });
+}
+
+function openScheduleModal() {
+  openModal(
+    '今夜 VIP 手术排班表',
+    `
+    <div class="paper-note">
+      <strong>白塔私立康复中心 · B1 手术预备单</strong><br/>
+      日期：2026-12-11（夜间清仓批次）<br/>
+      ------------------------------------------<br/>
+      <strong>供体编号：</strong> <span style="color:#8a2c2c;font-weight:bold;">NO.047</span>（原姓名栏已涂黑销毁）<br/>
+      <strong>血型配型：</strong> Rh 阴性（全器官特级高匹配）<br/>
+      <strong>预约手术时间：</strong> <span style="color:#8a2c2c;font-weight:bold;">03:00</span>（B1-VIP01 手术室）<br/>
+      <strong>主刀医师：</strong> 沈院长（原主任周明远已停职隔离）<br/>
+      ------------------------------------------<br/>
+      <em>备注：047 号已注射大剂量逆行性记忆阻断剂，请勿让其接触任何旧员工档案。</em>
+    </div>
+    `
+  );
+  say('“已注射大剂量逆行性记忆阻断剂，请勿让其接触任何旧员工档案”……等等，为什么提到了旧员工档案？！', '林默（震惊）', 'danger');
+}
+
+function openComputerModal() {
+  if (!state.flags.pcUnlocked) {
+    pcPinBuffer = '';
+    renderPcLockScreen();
+  } else {
+    renderPcDesktop();
+  }
+}
+
+function renderPcLockScreen() {
+  const masked = pcPinBuffer.padEnd(4, '_').split('').join(' ');
+  openModal(
+    '3F 护士站终端 · 身份验证',
+    `
+    <div class="terminal-shell">
+      <div class="terminal-header">
+        <span>WHITE TOWER OS v4.2</span>
+        <span>NODE: 3F-NURSE-01</span>
+      </div>
+      <div class="sticky-hint">
+        📌 护工便利贴：老忘密码，改成<strong>「今夜VIP供体编号(3位) + 手术整点(1位)」</strong>，一共4位数字！
+      </div>
+      <div id="pc-pin-display" class="pin-display">${masked}</div>
+      <div id="pc-msg" style="text-align:center;min-height:20px;font-size:12px;margin-bottom:10px;color:#ff8a95;"></div>
+      <div class="keypad-grid">
+        ${['1','2','3','4','5','6','7','8','9','C','0','OK']
+          .map((k) => `<button class="key-btn" data-key="${k}">${k}</button>`)
+          .join('')}
+      </div>
+    </div>
+    `
+  );
+
+  elModalBody.querySelectorAll('.key-btn').forEach((btn) => {
+    btn.addEventListener('click', () => handlePcKey(btn.getAttribute('data-key')));
+  });
+}
+
+function handlePcKey(key) {
+  const msgEl = document.getElementById('pc-msg');
+  if (key === 'C') {
+    sound.playClick();
+    pcPinBuffer = '';
+  } else if (key === 'OK') {
+    if (pcPinBuffer === '0473') {
+      state.flags.pcUnlocked = true;
+      sound.playUnlock();
+      say('密码正确！你成功侵入了 3F 护士站主控系统！快切到【3F安防门禁】解除 2F 楼梯门锁！');
+      renderPcDesktop();
+      return;
+    } else {
+      sound.playError();
+      pcPinBuffer = '';
+      if (msgEl) msgEl.textContent = 'ACCESS DENIED — 密码错误（查看桌面手术排班表核对）';
+    }
+  } else if (pcPinBuffer.length < 4) {
+    sound.playKeypad();
+    pcPinBuffer += key;
+    if (msgEl) msgEl.textContent = '';
+  }
+
+  const disp = document.getElementById('pc-pin-display');
+  if (disp) {
+    disp.textContent = pcPinBuffer.padEnd(4, '_').split('').join(' ');
+  }
+}
+
+function renderPcDesktop() {
+  const unlocked = state.flags.stairDoorUnlocked;
+  let panelHtml = '';
+
+  if (pcActiveTab === 'archive') {
+    panelHtml = `
+      <div><strong>[ 档案编号：NO.047 ]</strong></div>
+      <div style="margin-top:6px;">
+        状态：<span class="term-danger">等待 03:00 摘除手术</span><br/>
+        入库方式：内部转入（原始工牌编号 A-0█ 已在 2F 院长办公室封存）<br/>
+        电子手环权限：供体受限级（禁止通过 2F 行政闸机；仅允许医护权限或报废污染体通道放行）
+      </div>
+    `;
+  } else if (pcActiveTab === 'security') {
+    panelHtml = `
+      <div><strong>[ 3F → 2F 安全楼梯门电磁锁 ]</strong></div>
+      <div style="margin:10px 0;">
+        当前状态：${unlocked ? '<span style="color:#57e5c5;">● 已解除锁定（通行许可）</span>' : '<span class="term-danger">● 电磁锁闭中</span>'}
+      </div>
+      ${unlocked
+        ? `<p style="color:#85d9b8;">楼梯门已开启！请立即返回 3F 东走廊逃往二楼。</p>`
+        : `<button id="btn-unlock-stair" class="btn-dossier-primary" style="width:100%;font-size:14px;">解除 3F→2F 安全楼梯门磁锁</button>`}
+    `;
+  } else {
+    panelHtml = `
+      <div><strong>[ 2F 值班交接备忘（下阶段线索） ]</strong></div>
+      <div style="margin-top:6px;">
+        1. 2F 备用发电机功率上限为 <strong>100 kW</strong>，切勿同时开启监控、化验室与污物电梯。<br/>
+        2. 化验室密码胸片已一分为二，A片存放在本台抽屉，B片在 2F 放射科归档柜。<br/>
+        3. 西药房被涂黑的处方单用 75% 酒精擦拭即可恢复。
+      </div>
+    `;
+  }
+
+  openModal(
+    '3F 护士站终端 · WHITE TOWER OS',
+    `
+    <div class="terminal-shell">
+      <div class="terminal-header">
+        <span>USER: ADMIN_3F (AUTHENTICATED)</span>
+        <span>TIME: ${unlocked ? '01:28' : '01:25'}</span>
+      </div>
+      <div class="term-tabs">
+        <button class="term-tab ${pcActiveTab === 'archive' ? 'active' : ''}" data-tab="archive">047号档案</button>
+        <button class="term-tab ${pcActiveTab === 'security' ? 'active' : ''}" data-tab="security">3F安防门禁</button>
+        <button class="term-tab ${pcActiveTab === 'memo' ? 'active' : ''}" data-tab="memo">2F交接备忘</button>
+      </div>
+      <div class="term-panel">${panelHtml}</div>
+    </div>
+    `
+  );
+
+  elModalBody.querySelectorAll('.term-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      sound.playClick();
+      pcActiveTab = tab.getAttribute('data-tab');
+      renderPcDesktop();
+    });
+  });
+
+  const btnUnlock = document.getElementById('btn-unlock-stair');
+  if (btnUnlock) {
+    btnUnlock.addEventListener('click', () => {
+      state.flags.stairDoorUnlocked = true;
+      sound.playUnlock();
+      addClue('2F楼梯门已解锁', '电磁锁已远程断开！立刻从走廊尽头的安全楼梯门逃往 2F。');
+      say('走廊尽头传来沉重的电磁锁弹开声！护工随时可能修好 308 回来，快离开护士站冲向【2F 安全楼梯门】！');
+      renderPcDesktop();
+      renderAll();
+    });
+  }
+}
+
+function openNotebookModal() {
+  sound.playPaper();
+  const clueHtml = state.clues
+    .map(
+      (c) => `
+      <div class="clue-card">
+        <div class="clue-title">${c.title}</div>
+        <div>${c.text}</div>
+      </div>`
+    )
+    .join('');
+
+  openModal(
+    '病历本 · 已记录线索与地图进度',
+    `
+    <div class="clue-list">
+      ${clueHtml}
+    </div>
+    `
+  );
+}
+
+function openEvidenceModal() {
+  sound.playPaper();
+  const listHtml = EVIDENCES.map((ev) => {
+    const found = state.evidences.includes(ev.id);
+    return `
+      <div class="clue-card evidence-card ${found ? '' : 'locked'}">
+        <div class="clue-title">${found ? '✓ ' : '🔒 '}${ev.title} <span style="font-weight:normal;color:#8aa6b3;font-size:12px;">（${ev.location}）</span></div>
+        <div>${found ? ev.desc : '尚未搜集。集齐全部 5 份核心罪证方可在终局触发真结局《白塔倾覆》。'}</div>
+      </div>
+    `;
+  }).join('');
+
+  openModal(`核心罪证收集（${state.evidences.length} / 5）`, `<div class="clue-list">${listHtml}</div>`);
+}
+
+function openUvInvoiceModal() {
+  openModal(
+    '荧光显影 · 非法麻醉剂走私账单',
+    `
+    <div class="terminal-shell" style="background:#050b12;border-color:#448899;color:#9cf2ff;">
+      <div class="terminal-header" style="border-color:#2a5c6b;color:#6ec4d4;">
+        <span>UV-365 FLUORESCENCE REVEALED</span>
+        <span>EVIDENCE #2</span>
+      </div>
+      <div style="font-family:var(--font-serif);font-size:13.5px;line-height:1.85;">
+        <strong>白塔疗养院 · 隐形墨水采购记录</strong><br/>
+        ------------------------------------<br/>
+        • 违禁批次：逆行性记忆阻断剂 × 40 支<br/>
+        • 强效肌松与麻醉剂 × 120 支（无合法批号）<br/>
+        • 签收主管：沈██（院长室直批）<br/>
+        • 备注：<span style="color:#f5c96b;">供体 047 记忆清除用量已加倍，03:00 按期摘除。</span>
+      </div>
+    </div>
+    `
+  );
+}
+
+function openCctvReplayModal() {
+  sound.duckBgm(true);
+  openModal(
+    '安保监控主机 · ARCHIVE_2026-06-14',
+    `
+    <div class="terminal-shell" style="background:#04080b;border-color:#446b78;color:#a5e4f0;">
+      <div class="terminal-header" style="border-color:#264652;color:#72afc0;">
+        <span>CAM-04 // 2F ARCHIVE CORRIDOR</span>
+        <span>2026-06-14 02:41:18</span>
+      </div>
+      <div class="cctv-monitor-frame">
+        <video id="cctv-video" class="cctv-video" src="assets/video/cctv_archive_a09.mp4" autoplay loop playsinline controls></video>
+        <div class="cctv-scanlines"></div>
+        <div class="cctv-rec-badge">● PLAYBACK</div>
+      </div>
+      <div style="font-family:var(--font-serif);font-size:12.5px;line-height:1.72;">
+        <strong style="color:#f5cd70;">[ 封存实拍录像 · 内部编号 A-09 ]</strong><br/>
+        穿白大褂挂着 <strong>A-09 林默</strong> 工牌的年轻男子深夜翻拍机密档案时被保安扑倒，沈院长走入镜头亲手将淡蓝色针剂推入其颈侧——<br/>
+        <em style="color:#ff9ba3;">“可惜了，Rh 阴性全匹配这么好的样本。抹掉工牌归档为 047 号供体，扔去 307 等买家。”</em><br/>
+        <span style="color:#85d9b8;font-size:11.5px;">提示：冷链车夜间装车母带已同步备份在右下角机箱背面的 U 盘接口。</span>
+      </div>
+    </div>
+    `
+  );
+  const vid = document.getElementById('cctv-video');
+  if (vid) {
+    vid.volume = 0.85;
+    vid.play().catch(() => {});
+  }
+  say('监控录像里那个穿白大褂、戴着 A-09 工牌的人……就是我自己？！我是半年前潜入取证失手被抹去记忆的卧底！', '林默（震撼）', 'danger');
+}
+
+// ===== Context-Aware Hint System (Gated by Grade 3-4 Elementary Math Problem!) =====
+function getCurrentHintStage() {
+  const f = state.flags;
+  if (!f.door307Unlocked) {
+    return {
+      key: 'stage_307',
+      text: '在 307 病房掀开枕头拿【金属衣架】，点「检视」拧开掰直成【细铁丝】；从输液架扯下【输液软管】，用「组合」拼成【带钩长杆】，再透过门上气窗勾回推车上的黄铜钥匙即可开门。'
+    };
+  }
+  if (!f.tookWasher) {
+    return {
+      key: 'stage_washer',
+      text: '307 病床前排床脚的螺栓有些松动，可以拧下一块坚硬扁平的【金属垫片】，它能用来拧开 308 病房通风口的螺丝，也能撬开松动墙砖。'
+    };
+  }
+  if (!f.tookRadio) {
+    return {
+      key: 'stage_vent',
+      text: '去 308 空病房，手持【金属垫片】点击右上角的金属通风口拧开螺丝，里面藏着【老式对讲机】。'
+    };
+  }
+  if (!f.bellTaped) {
+    return {
+      key: 'stage_bell',
+      text: '打开 308 的床头柜抽屉拿走【医用宽胶带】，手持胶带点击墙上的【紧急呼叫按钮】将其粘死长鸣，把护工从护士站引走。'
+    };
+  }
+  if (!f.hidSuccessfully) {
+    return {
+      key: 'stage_hide',
+      text: '呼叫铃已经拉响！立刻退出 308 病房，在护工走过来前点击走廊左侧的【金属杂物柜】藏身，等他进入 308 再出来。'
+    };
+  }
+  if (!f.pcUnlocked) {
+    return {
+      key: 'stage_pc',
+      text: '潜入无人的 3F 护士站，先看一眼左桌的【VIP手术排班表】（供体 047、整点 03:00），再根据电脑便利贴提示输入 4 位密码：0473。'
+    };
+  }
+  if (!f.stairDoorUnlocked) {
+    return {
+      key: 'stage_unlock',
+      text: '解锁护士站电脑后，切到【3F安防门禁】标签页解除 2F 安全楼梯门电磁锁；别忘了打开右侧办公抽屉拿走【低级门禁卡】和【X光残片A】。'
+    };
+  }
+  if (!f.enteredAct2) {
+    return {
+      key: 'stage_to_2f',
+      text: '2F 楼梯门已解锁！返回 3F 东走廊穿过尽头绿灯门即可进入第二幕 2F 诊疗化验区。'
+    };
+  }
+  // ===== Act 2 Hint Stages =====
+  if (!f.powerDoorUnlocked) {
+    return {
+      key: 'stage_2f_powerdoor',
+      text: '手持 3F 护士站抽屉拿到的【低级门禁卡】，点击 2F 大厅左侧中段的配电间铁门刷卡进入。（若忘拿可先点下方返回 3F 护士站拿取）'
+    };
+  }
+  if (state.power.a || !state.power.b) {
+    return {
+      key: 'stage_2f_breaker',
+      text: '在 2F 配电设备间打开 100kW 配电箱：先关闭【A 路（2F走廊监控 40kW）】，再开启【B 路（放射科灯箱与化验室 40kW）】，这样既断掉了监控又给放射科灯箱通了电。'
+    };
+  }
+  if (!f.wipedPrescription) {
+    return {
+      key: 'stage_2f_alcohol',
+      text: '去 2F 西药房拿走【75%医用酒精】和【医用棉签】，在物品栏组合制成【酒精棉签】，再手持它点击台面上【涂黑的处方单】擦拭黑墨，即可显露出药柜密码 4926。'
+    };
+  }
+  if (!state.inventory.includes('sleep_powder')) {
+    return {
+      key: 'stage_2f_powder',
+      text: '在 2F 西药房用密码 4926 打开墙上管制药柜，拿走【强效氯硝西泮】与【荧光显影喷雾】；把【强效氯硝西泮】与台面上的【瓷研钵】组合研磨，即可制得【无味催眠药粉】！（顺便用荧光喷雾喷空白出库单拿罪证 #2）'
+    };
+  }
+  if (!f.xraySolved) {
+    return {
+      key: 'stage_2f_xray',
+      text: '去 2F 放射科打开右下角胶片归档抽屉拿走【X光残片B】，再点击通电亮起的墙面【观片灯箱】，把残片 B 拖拽对齐残片 A 的撕裂边缘，即可读出化验室密码 7184。'
+    };
+  }
+  if (!f.labDoorUnlocked || !f.sawLabTerminal || !f.tookBioBarcode) {
+    return {
+      key: 'stage_2f_lab',
+      text: '回到 2F 大厅，在右侧【检验化验室】门锁输入密码 7184 进入；查看左侧手环写入终端的惊人线索，并拉开右侧血样冷藏柜撕下【污染血样条码】。'
+    };
+  }
+  if (!f.enteredAct3) {
+    return {
+      key: 'stage_2f_end',
+      text: '万事俱备！2F 监控已断电、催眠药粉与化验室条码全部到手——回到 2F 候诊大厅点击正前方的【行政与安保区通道】即可潜入第三幕！'
+    };
+  }
+  // ===== Act 3 Hint Stages =====
+  if (!f.druggedCoffee) {
+    return {
+      key: 'stage_3_coffee',
+      text: '在 2F 行政安保走廊，手持之前研磨好的【无味催眠药粉】，点击左侧茶几上的【热咖啡杯】悄悄下药。'
+    };
+  }
+  if (!f.guardAsleep) {
+    return {
+      key: 'stage_3_bell',
+      text: '热咖啡已经下好药了！点击左侧墙上的【黄铜呼叫铃】引出监控室保安，等他端走咖啡喝下昏睡后，监控室门就会半掩开启。'
+    };
+  }
+  if (!f.tookHighKeycard) {
+    return {
+      key: 'stage_3_security',
+      text: '溜进左侧半掩的【安保监控室】，从控制台桌面拿走【高级安保门禁卡】；别忘了查看监控屏幕（揭开半年前身份真相）并拔走右下角主机背面的【加密监控U盘】（罪证 #3）！'
+    };
+  }
+  if (!f.directorDoorUnlocked) {
+    return {
+      key: 'stage_3_director_door',
+      text: '回到行政安保走廊，手持【高级安保门禁卡】点击正前方红木双开门，进入【沈院长办公室】。'
+    };
+  }
+  if (!f.safeUnlocked) {
+    return {
+      key: 'stage_3_safe',
+      text: '在沈院长办公室，手持第一幕 308 抽屉拿到的【医用听诊器】点击右上角【机械转盘保险柜】；缓慢转动拨盘听辨清脆弹子声，依次锁定三个刻度：35 → 12 → 48。'
+    };
+  }
+  if (!f.tookAdminKeycard || !f.tookLinmoDossier || !f.tookRedFilter) {
+    return {
+      key: 'stage_3_safe_loot',
+      text: '点击打开的【机械保险柜】，依次拿走里面的【管理员密钥卡】、【绝密档案·A-09】与【红色光学滤镜片】；再把红光滤镜罩向左侧《白塔全景油画》即可获取罪证 #4！'
+    };
+  }
+  if (!f.wristbandSpoofed) {
+    return {
+      key: 'stage_3_spoof',
+      text: '返回 2F 候诊大厅再进入右侧【2F 检验化验室】，点击左侧【手环写入终端】：依次插入【管理员密钥卡】并绑定【污染血样条码】，执行覆写将手环伪造为「烈性污染报废」！'
+    };
+  }
+  if (!state.power.c) {
+    return {
+      key: 'stage_3_power_c',
+      text: '手环已伪造成功！现在去【2F 配电设备间】打开 100kW 配电箱：关闭【B 路（40kW）】，然后开启【C 路（B1 污物隔离升降机 60kW）】！'
+    };
+  }
+  if (!f.enteredAct4) {
+    return {
+      key: 'stage_3_lift',
+      text: 'C 路已通电且手环已伪造为高危污染报废！立刻回到【2F 行政安保走廊】，点击右侧【B1 污物隔离升降机】靠近刷腕，直通地下 B1 第四幕！'
+    };
+  }
+  // ===== Act 4 Hint Stages =====
+  if (!f.tookNitrogen || !f.tookCutters) {
+    return {
+      key: 'stage_4_tunnel',
+      text: '在 B1 污物转运通道，先拿走左侧货架上的【便携液氮罐】和【重型断线钳】，然后推开正前方的钢门进入【B1-VIP01 预备手术室】。'
+    };
+  }
+  if (!f.r13FilterMounted) {
+    return {
+      key: 'stage_4_lamp',
+      text: '千万别急着打开隔离舱！手持【红色光学滤镜片】点击手术室头顶的【手术无影灯】，红光会穿透单向玻璃照出里面“019号”的真面目，并显影出货运总门密码后半段【29】（与蓝光左墙【85】拼成 8529）！'
+    };
+  }
+  if (!f.zhouAlarmTriggered) {
+    return {
+      key: 'stage_4_chamber',
+      text: '已经看穿隔离舱里是血衣外科主任周明远！点击左墙【隔离舱控制台】，选择【锁死隔离舱并拉响高危逃逸警报】，把外面货运码头的两名武装守卫引回来。'
+    };
+  }
+  if (!f.sideDoorUnlocked) {
+    return {
+      key: 'stage_4_sidedoor',
+      text: '别忘了打开右前景的【低温器官转运箱】拿走最后一份罪证 #5【总账芯片】！然后手持【便携液氮罐】喷冻右侧应急侧门粗铁锁，再用【重型断线钳】将其一举剪碎！'
+    };
+  }
+  if (!f.dockGateUnlocked) {
+    return {
+      key: 'stage_4_dock_gate',
+      text: '进入【B1 地下货运码头】！若已集齐全部 5 份罪证，先点击左侧【紧急加密卫星通信站】上传铁证；然后在总门右侧密码锁输入手术室双色光拼出的密码【8529】开启卷帘总门！'
+    };
+  }
+  return {
+    key: 'stage_4_finale',
+    text: '货运总门已轰隆升起！确认左侧卫星通信站已上传全部 5 份罪证后，点击漫天风雪的【B1 货运逃生总门】即可触发真结局《白塔倾覆》！'
+  };
+}
+
+function triggerMathHintGate() {
+  const stage = getCurrentHintStage();
+  openMathHintModal({
+    stageKey: stage.key,
+    unlockedHintCache: state.unlockedHints,
+    getHintText: () => stage.text,
+    openModal,
+    closeModal,
+    onHintUnlocked: (hintText) => {
+      say(`【提示已解锁】${hintText}`, '线索提示', 'radio');
+    }
+  });
+}
+
+function triggerRadioHint() {
+  sound.playRadioSquelch();
+  say(
+    '“滋滋……频道杂音太重了，我暂时说不清细节。如果你真卡住了，点屏幕最上方的【提示】试试吧……”',
+    '019号（对讲机）',
+    'radio'
+  );
+}
+
+// ===== Endings =====
+function triggerBadEndingCaught() {
+  sound.playError();
+  const elBadge = document.getElementById('end-badge');
+  const elTitle = document.getElementById('end-title');
+  const elDesc = document.getElementById('end-desc');
+  const elStats = document.getElementById('end-stats');
+  const btnPrimary = document.getElementById('btn-end-primary');
+  const btnSecondary = document.getElementById('btn-end-secondary');
+
+  elBadge.textContent = 'BAD END // CAUGHT';
+  elBadge.className = 'case-stamp danger';
+  elTitle.textContent = '03:00 的手术灯';
+  elDesc.innerHTML =
+    '刺眼的强光手电瞬间照住了你的脸。还没来得及后退，高压电击棍的蓝弧就在视野里炸开……<br/>当你再次恢复微弱意识时，头顶冰冷的无影灯已经缓缓亮起。';
+  elStats.innerHTML = '';
+
+  btnPrimary.textContent = '退回 308 门口重试（不丢进度）';
+  btnPrimary.onclick = () => {
+    elEndScreen.classList.add('hidden');
+    state.scene = 'r03';
+    state.orderlyAt = 'nurse';
+    startCallBellLoop();
+    renderAll();
+    say('深吸一口气！这次退出 308 后，立刻点击走廊左侧的【金属杂物柜】躲进去！', '林默（重来）', 'danger');
+  };
+
+  btnSecondary.classList.remove('hidden');
+  btnSecondary.onclick = () => resetFullGame();
+
+  elEndScreen.classList.remove('hidden');
+}
+
+function enterAct2FromStairs() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  sound.playDoorOpen();
+  const firstTime = !state.flags.enteredAct2;
+  state.flags.enteredAct2 = true;
+  gotoScene('r05');
+  if (firstTime) {
+    setTimeout(() => {
+      sound.playRadioSquelch();
+      say(
+        '“滋滋……干得好，你下到二楼了！前面就是 2F 候诊大厅：左边通往西药房和配电间，右边是放射科和化验室。小心头顶的监控，千万别硬闯正前方的行政闸机……”',
+        '019号（对讲机）',
+        'radio'
+      );
+    }, 350);
+  } else {
+    say('你回到了 2F 候诊与电梯厅。');
+  }
+}
+
+function triggerAct2Complete() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  sound.playUnlock();
+
+  const elapsedSec = Math.max(1, Math.round((Date.now() - state.startTime) / 1000));
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = String(elapsedSec % 60).padStart(2, '0');
+  const gotEv1 = state.evidences.includes('ev_012_tag');
+  const gotEv2 = state.evidences.includes('ev_pharmacy');
+
+  const elBadge = document.getElementById('end-badge');
+  const elTitle = document.getElementById('end-title');
+  const elDesc = document.getElementById('end-desc');
+  const elStats = document.getElementById('end-stats');
+  const btnPrimary = document.getElementById('btn-end-primary');
+  const btnSecondary = document.getElementById('btn-end-secondary');
+
+  elBadge.textContent = 'ACT II COMPLETE // 暗影潜入';
+  elBadge.className = 'case-stamp';
+  elTitle.textContent = '第二幕通关';
+  elDesc.innerHTML = `
+    2F 监控已彻底黑屏。你攥紧手里研好的【无味催眠药粉】与【污染血样条码】，借着阴影悄无声息滑入 <strong>2F 行政与安保区</strong>。<br/>
+    化验室终端里闪现的 <strong>原员工工号 A-0█</strong>，以及门后值班保安监控台里封存的半年前录像——真相就在前方。<br/>
+    <span style="color:#c9a25e;font-size:12.5px;">罪证收集进度：${gotEv1 ? '✓ 3F罪证#1 ' : '○ 漏掉3F罪证#1 '}${gotEv2 ? '✓ 2F罪证#2' : '○ 漏掉2F罪证#2'}</span>
+  `;
+
+  elStats.innerHTML = `
+    <div class="stat-pill">
+      <div class="stat-val">${mins}:${secs}</div>
+      <div class="stat-lbl">累计耗时</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-val">${state.evidences.length} / 5</div>
+      <div class="stat-lbl">核心罪证</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-val">${state.inventory.length}</div>
+      <div class="stat-lbl">携往第三幕道具</div>
+    </div>
+  `;
+
+  btnPrimary.textContent = '从第一幕重新挑战';
+  btnPrimary.onclick = () => resetFullGame();
+  btnSecondary.classList.remove('hidden');
+  btnSecondary.textContent = '重玩第二幕';
+  btnSecondary.onclick = () => startDirectAct2();
+
+  elEndScreen.classList.remove('hidden');
+}
+
+function enterAct3FromGate() {
+  sound.playDoorOpen();
+  const firstTime = !state.flags.enteredAct3;
+  state.flags.enteredAct3 = true;
+  gotoScene('r10_hall');
+  if (firstTime) {
+    setTimeout(() => {
+      sound.playRadioSquelch();
+      say(
+        '“滋滋……干得漂亮！左面是安保监控室，正前方是沈院长办公室，右边就是 B1 污物升降机。先想办法放倒保安！”',
+        '019号（对讲机）',
+        'radio'
+      );
+    }, 320);
+  } else {
+    say('你回到了寂静阴森的 2F 行政安保走廊。');
+  }
+}
+
+function triggerAct3Complete() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+
+  const elapsedSec = Math.max(1, Math.round((Date.now() - state.startTime) / 1000));
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = String(elapsedSec % 60).padStart(2, '0');
+  const evMarks = [
+    ['ev_012_tag', '#1 012名牌'],
+    ['ev_pharmacy', '#2 走私账单'],
+    ['ev_cctv_usb', '#3 冷链U盘'],
+    ['ev_buyers', '#4 买家名单']
+  ]
+    .map(([id, name]) => (state.evidences.includes(id) ? `✓ ${name}` : `○ 漏掉${name}`))
+    .join(' · ');
+
+  const elBadge = document.getElementById('end-badge');
+  const elTitle = document.getElementById('end-title');
+  const elDesc = document.getElementById('end-desc');
+  const elStats = document.getElementById('end-stats');
+  const btnPrimary = document.getElementById('btn-end-primary');
+  const btnSecondary = document.getElementById('btn-end-secondary');
+
+  elBadge.textContent = 'ACT III COMPLETE // 烈性报废直通 B1';
+  elBadge.className = 'case-stamp';
+  elTitle.textContent = '第三幕通关';
+  elDesc.innerHTML = `
+    你抬起手腕贴向感应区——<strong>“警告！检测到烈性传染病原体报废体！全员紧急避让！”</strong>刺耳的生化隔离警报瞬间炸响，楼道里持械奔来的安保人员脸色剧变、仓皇退避！<br/>
+    铅封铁门在你身后缓缓合拢。作为<strong>卧底调查记者 A-09 林默</strong>，你正乘着污物隔离升降机直坠地下 B1 手术室——去救出对讲机另一端的周明远，并彻底掀翻白塔。<br/>
+    <span style="color:#c9a25e;font-size:12px;">罪证进度：${evMarks}</span>
+  `;
+
+  elStats.innerHTML = `
+    <div class="stat-pill">
+      <div class="stat-val">${mins}:${secs}</div>
+      <div class="stat-lbl">累计耗时</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-val">${state.evidences.length} / 5</div>
+      <div class="stat-lbl">核心罪证</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-val">A-09</div>
+      <div class="stat-lbl">真实身份觉醒</div>
+    </div>
+  `;
+
+  btnPrimary.textContent = '从第一幕重新挑战';
+  btnPrimary.onclick = () => resetFullGame();
+  btnSecondary.classList.remove('hidden');
+  btnSecondary.textContent = '重玩第三幕';
+  btnSecondary.onclick = () => startDirectAct3();
+
+  elEndScreen.classList.remove('hidden');
+}
+
+function enterAct4FromLift() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  sound.playBiohazardAlarm();
+  const firstTime = !state.flags.enteredAct4;
+  state.flags.enteredAct4 = true;
+  gotoScene('r12');
+  if (firstTime) {
+    setTimeout(() => {
+      say(
+        '“警告！烈性传染病原体报废体，全员避让！”警报掩护下你顺利直坠 B1 污物通道！寒气扑面——左架上有冰霜钢瓶与工具，前方就是 VIP 预备手术室。',
+        '林默（终章 · B1）',
+        'radio'
+      );
+    }, 320);
+  } else {
+    say('你乘污物隔离升降机回到寒冷刺骨的 B1 污物转运通道。');
+  }
+}
+
+function triggerBadEndingZhou() {
+  sound.playError();
+  const elBadge = document.getElementById('end-badge');
+  const elTitle = document.getElementById('end-title');
+  const elDesc = document.getElementById('end-desc');
+  const elStats = document.getElementById('end-stats');
+  const btnPrimary = document.getElementById('btn-end-primary');
+  const btnSecondary = document.getElementById('btn-end-secondary');
+
+  elBadge.textContent = 'BAD END // BETRAYED';
+  elBadge.className = 'case-stamp danger';
+  elTitle.textContent = '无影灯下的背叛';
+  elDesc.innerHTML =
+    '隔离舱气锁弹开的刹那，一道寒光迎面袭来——里面根本不是无辜病友，而是被沈院长关押的前主刀主任<strong>周明远</strong>！<br/>镇静针剂刺入颈侧，你耳边最后回荡着他的冷笑：“谢了，林医生。你的 047 血型，刚好帮我抵掉尾款……”';
+  elStats.innerHTML = '';
+
+  btnPrimary.textContent = '退回 B1 手术室重试（不丢进度）';
+  btnPrimary.onclick = () => {
+    elEndScreen.classList.add('hidden');
+    state.scene = 'r13';
+    renderAll();
+    say('绝不能轻信单向玻璃后的声音！先用【红色光学滤镜片】照向手术无影灯，看穿他的真面目再反制！', '林默（重来）', 'danger');
+  };
+
+  btnSecondary.classList.remove('hidden');
+  btnSecondary.textContent = '从头重玩';
+  btnSecondary.onclick = () => resetFullGame();
+
+  elEndScreen.classList.remove('hidden');
+}
+
+function triggerNormalEnding() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+
+  const elapsedSec = Math.max(1, Math.round((Date.now() - state.startTime) / 1000));
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = String(elapsedSec % 60).padStart(2, '0');
+
+  const elBadge = document.getElementById('end-badge');
+  const elTitle = document.getElementById('end-title');
+  const elDesc = document.getElementById('end-desc');
+  const elStats = document.getElementById('end-stats');
+  const btnPrimary = document.getElementById('btn-end-primary');
+  const btnSecondary = document.getElementById('btn-end-secondary');
+
+  elBadge.textContent = 'NORMAL END // 黎明孤影';
+  elBadge.className = 'case-stamp';
+  elTitle.textContent = '黎明孤影';
+  elDesc.innerHTML = `
+    你冲入刺骨的破晓风雪，一路狂奔逃出白塔山道，终于保住了自己的性命。<br/>
+    但因未能集齐并上传全部 5 份铁证（当前已收集 <strong>${state.evidences.length}/5</strong>${state.flags.evidenceUploaded ? '' : '，且尚未完成加密上传'}），次日警方突袭时，白塔疗养院已被一场蓄意大火烧成空壳，沈院长与境外买家就此人间蒸发……<br/>
+    <span style="color:#c9a25e;font-size:12px;">提示：集齐全部 5 份核心罪证并在 B1 码头通信站加密上传，即可解锁真结局《白塔倾覆》！</span>
+  `;
+
+  elStats.innerHTML = `
+    <div class="stat-pill">
+      <div class="stat-val">${mins}:${secs}</div>
+      <div class="stat-lbl">通关耗时</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-val">${state.evidences.length} / 5</div>
+      <div class="stat-lbl">收集罪证</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-val">NE</div>
+      <div class="stat-lbl">普通结局</div>
+    </div>
+  `;
+
+  btnPrimary.textContent = '退回 B1 码头补全罪证/上传';
+  btnPrimary.onclick = () => {
+    elEndScreen.classList.add('hidden');
+    state.scene = 'r14';
+    renderAll();
+    say('你可以检查左侧通信站上传罪证，或乘污物梯返回上层搜集遗漏的核心罪证！');
+  };
+  btnSecondary.classList.remove('hidden');
+  btnSecondary.textContent = '从第一幕重新挑战';
+  btnSecondary.onclick = () => resetFullGame();
+
+  elEndScreen.classList.remove('hidden');
+}
+
+function triggerTrueEnding() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+
+  const elapsedSec = Math.max(1, Math.round((Date.now() - state.startTime) / 1000));
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = String(elapsedSec % 60).padStart(2, '0');
+
+  const elBadge = document.getElementById('end-badge');
+  const elTitle = document.getElementById('end-title');
+  const elDesc = document.getElementById('end-desc');
+  const elStats = document.getElementById('end-stats');
+  const btnPrimary = document.getElementById('btn-end-primary');
+  const btnSecondary = document.getElementById('btn-end-secondary');
+
+  elBadge.textContent = 'TRUE END // 白塔倾覆';
+  elBadge.className = 'case-stamp';
+  elTitle.textContent = '白塔倾覆';
+  elDesc.innerHTML = `
+    全部 <strong>5 份核心铁证</strong> 已穿透山雾同步送达专案组与各大新闻网！<br/>
+    你冲出卷帘总门步入破晓漫天飞雪，用力扯断手腕上那枚冰冷的 <strong>NO.047</strong> 电子手环扔进雪堆。身后白塔警铃失控嘶鸣，盘山公路尽头，连绵刺眼的红蓝警灯正划破漫长黑夜呼啸而来——<br/>
+    <span style="color:#c9a25e;font-size:12.5px;">卧底调查员 A-09 林默，归队。那 68 个被抹去的名字，终于等来了天亮。</span>
+  `;
+
+  elStats.innerHTML = `
+    <div class="stat-pill">
+      <div class="stat-val">${mins}:${secs}</div>
+      <div class="stat-lbl">通关耗时</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-val">5 / 5</div>
+      <div class="stat-lbl">铁证圆满</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-val">TRUE</div>
+      <div class="stat-lbl">真结局达成</div>
+    </div>
+  `;
+
+  btnPrimary.textContent = '从第一幕重新体验';
+  btnPrimary.onclick = () => resetFullGame();
+  btnSecondary.classList.remove('hidden');
+  btnSecondary.textContent = '重玩第四幕终章';
+  btnSecondary.onclick = () => startDirectAct4();
+
+  elEndScreen.classList.remove('hidden');
+}
+
+function startDirectAct4() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  closeModal();
+  guardSequenceRunning = false;
+  state = createInitialState();
+  state.scene = 'r12';
+  state.orderlyAt = 'r03';
+  state.guardCutsceneStage = 'collapse';
+  state.power = { a: false, b: false, c: true, d: true };
+  state.inventory = [
+    'metal_washer',
+    'stethoscope',
+    'walkie_talkie',
+    'low_keycard',
+    'high_keycard',
+    'admin_keycard',
+    'linmo_dossier',
+    'red_filter',
+    'biohazard_barcode'
+  ];
+  state.evidences = ['ev_012_tag', 'ev_pharmacy', 'ev_cctv_usb', 'ev_buyers'];
+  state.clues.push(
+    { title: '绝密档案·工号 A-09', text: '你的真实身份是卧底调查员林默；原外科主任周明远因内讧被反锁在 B1 单向玻璃隔离舱。' },
+    { title: '手环已伪造为烈性污染报废', text: '借生化自动隔离机制避开安保，直达地下 B1 污物通道。' }
+  );
+  Object.assign(state.flags, {
+    tookNote: true, tookHanger: true, tookWasher: true, tookIvTube: true,
+    tookKey307: true, door307Unlocked: true, drawer308Opened: true,
+    tookTape: true, tookStethoscope: true, ventOpened: true, tookRadio: true,
+    tookEv1: true, bellTaped: true, hidSuccessfully: true, nurseDrawerOpened: true,
+    tookKeycard: true, tookXrayA: true, sawSchedule: true, pcUnlocked: true,
+    stairDoorUnlocked: true, enteredAct2: true,
+    powerDoorUnlocked: true, tookAlcohol: true, tookCotton: true, tookMortar: true,
+    wipedPrescription: true, pharmacyCabinetUnlocked: true, tookPills: true,
+    tookUvSpray: true, tookEv2: true, xrayArchiveOpened: true, tookXrayB: true,
+    xraySolved: true, labDoorUnlocked: true, sawLabTerminal: true, tookBioBarcode: true,
+    enteredAct3: true, druggedCoffee: true, guardAsleep: true, tookHighKeycard: true,
+    sawCctvReplay: true, tookEv3: true, directorDoorUnlocked: true, safeUnlocked: true,
+    tookAdminKeycard: true, tookLinmoDossier: true, tookRedFilter: true, tookEv4: true,
+    wristbandSpoofed: true, enteredAct4: true
+  });
+  elTitleScreen.classList.add('hidden');
+  elEndScreen.classList.add('hidden');
+  elGameShell.classList.remove('hidden');
+  startRenderLoop();
+  renderAll();
+  sound.playBiohazardAlarm();
+  say(
+    '借着“烈性污染报废”生化警报，你顺利直坠 B1 污物转运通道！寒气扑面——左架上有冰霜钢瓶与工具，前方就是 VIP 预备手术室。',
+    '林默（终章 · B1）',
+    'radio'
+  );
+}
+
+function startDirectAct3() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  closeModal();
+  guardSequenceRunning = false;
+  state = createInitialState();
+  state.scene = 'r10_hall';
+  state.orderlyAt = 'r03';
+  state.power = { a: false, b: true, c: false, d: true };
+  state.inventory = [
+    'metal_washer',
+    'stethoscope',
+    'walkie_talkie',
+    'low_keycard',
+    'sleep_powder',
+    'biohazard_barcode'
+  ];
+  state.evidences = ['ev_012_tag', 'ev_pharmacy'];
+  state.clues.push(
+    { title: '今夜手术排班表', text: 'NO.047（Rh阴性 · 全器官高匹配），预订手术时间：03:00。' },
+    { title: '2F 监控已断开', text: 'A 路已断电，B 路（放射科与化验室 40kW）与 D 路（照明 40kW）开启中。' },
+    { title: '手环写入终端情报', text: '篡改手环状态需【管理员密钥卡】（沈院长办公室）+【污染血样条码】；烈性污染报废体可乘 B1 污物隔离升降机（C 路 60kW）。' }
+  );
+  Object.assign(state.flags, {
+    tookNote: true, tookHanger: true, tookWasher: true, tookIvTube: true,
+    tookKey307: true, door307Unlocked: true, drawer308Opened: true,
+    tookTape: true, tookStethoscope: true, ventOpened: true, tookRadio: true,
+    tookEv1: true, bellTaped: true, hidSuccessfully: true, nurseDrawerOpened: true,
+    tookKeycard: true, tookXrayA: true, sawSchedule: true, pcUnlocked: true,
+    stairDoorUnlocked: true, enteredAct2: true,
+    powerDoorUnlocked: true, tookAlcohol: true, tookCotton: true, tookMortar: true,
+    wipedPrescription: true, pharmacyCabinetUnlocked: true, tookPills: true,
+    tookUvSpray: true, tookEv2: true, xrayArchiveOpened: true, tookXrayB: true,
+    xraySolved: true, labDoorUnlocked: true, sawLabTerminal: true, tookBioBarcode: true,
+    enteredAct3: true
+  });
+  elTitleScreen.classList.add('hidden');
+  elEndScreen.classList.add('hidden');
+  elGameShell.classList.remove('hidden');
+  startRenderLoop();
+  renderAll();
+  sound.playRadioSquelch();
+  say(
+    '“滋滋……左面是安保监控室，正前方是沈院长办公室，右边是 B1 污物隔离升降机。先想办法放倒屋里的保安！”',
+    '019号（对讲机）',
+    'radio'
+  );
+}
+
+function startDirectAct2() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  closeModal();
+  state = createInitialState();
+  state.scene = 'r05';
+  state.orderlyAt = 'r03';
+  state.inventory = ['metal_washer', 'stethoscope', 'walkie_talkie', 'low_keycard', 'xray_a'];
+  state.evidences = ['ev_012_tag'];
+  state.clues.push(
+    { title: '今夜手术排班表', text: 'NO.047（Rh阴性 · 全器官高匹配），预订手术时间：03:00。' },
+    { title: '低级门禁卡', text: '限 2F 设备区通行。' },
+    { title: 'X光残片A', text: '从 3F 护士站抽屉找到的左半张胸片。' }
+  );
+  Object.assign(state.flags, {
+    tookNote: true, tookHanger: true, tookWasher: true, tookIvTube: true,
+    tookKey307: true, door307Unlocked: true, drawer308Opened: true,
+    tookTape: true, tookStethoscope: true, ventOpened: true, tookRadio: true,
+    tookEv1: true, bellTaped: true, hidSuccessfully: true, nurseDrawerOpened: true,
+    tookKeycard: true, tookXrayA: true, sawSchedule: true, pcUnlocked: true,
+    stairDoorUnlocked: true, enteredAct2: true
+  });
+  elTitleScreen.classList.add('hidden');
+  elEndScreen.classList.add('hidden');
+  elGameShell.classList.remove('hidden');
+  startRenderLoop();
+  renderAll();
+  sound.playRadioSquelch();
+  say(
+    '“滋滋……干得好，你已经溜下二楼了！这里是 2F 候诊与电梯厅——左边是西药房和配电间，右边是放射科和化验室。小心头顶亮红灯的监控探头。”',
+    '019号（对讲机）',
+    'radio'
+  );
+}
+
+function resetFullGame() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  closeModal();
+  state = createInitialState();
+  elEndScreen.classList.add('hidden');
+  renderAll();
+  say('头好痛……我为什么会躺在 307 隔离病房里？手腕上这枚冷绿光手环怎么也扯不下来……');
+}
+
+// ===== Global Event Wiring =====
+document.getElementById('btn-start-game').addEventListener('click', () => {
+  sound.init();
+  sound.playUnlock();
+  if (titleAnimId) {
+    cancelAnimationFrame(titleAnimId);
+    titleAnimId = null;
+  }
+  elTitleScreen.classList.add('hidden');
+  elGameShell.classList.remove('hidden');
+  startRenderLoop();
+  renderAll();
+  say('头好痛……我为什么会躺在 307 隔离病房里？手腕上这枚冷绿光手环怎么也扯不下来……先检查一下病房四周吧。');
+
+  // Subtle ambient ECG beep while in 307
+  if (!ecgIntervalId) {
+    ecgIntervalId = setInterval(() => {
+      if (state.scene === 'r01' && !elGameShell.classList.contains('hidden')) {
+        sound.playEcgBeep();
+      }
+    }, 3400);
+  }
+});
+
+document.getElementById('btn-start-act2').addEventListener('click', () => {
+  sound.init();
+  sound.playUnlock();
+  if (titleAnimId) {
+    cancelAnimationFrame(titleAnimId);
+    titleAnimId = null;
+  }
+  startDirectAct2();
+});
+
+document.getElementById('btn-start-act3').addEventListener('click', () => {
+  sound.init();
+  sound.playUnlock();
+  if (titleAnimId) {
+    cancelAnimationFrame(titleAnimId);
+    titleAnimId = null;
+  }
+  startDirectAct3();
+});
+
+document.getElementById('btn-start-act4').addEventListener('click', () => {
+  sound.init();
+  sound.playUnlock();
+  if (titleAnimId) {
+    cancelAnimationFrame(titleAnimId);
+    titleAnimId = null;
+  }
+  startDirectAct4();
+});
+
+elBtnInspect.addEventListener('click', () => {
+  if (state.selectedItem) openInspectModal(state.selectedItem);
+});
+
+elBtnCombine.addEventListener('click', () => {
+  if (!state.selectedItem) return;
+  sound.playClick();
+  state.combineMode = !state.combineMode;
+  if (state.combineMode) {
+    say(`组合模式：请再点击一件物品与【${ITEMS[state.selectedItem].name}】尝试组合。`);
+  }
+  renderInventory();
+});
+
+document.getElementById('btn-cancel-select').addEventListener('click', () => {
+  sound.playClick();
+  state.selectedItem = null;
+  state.combineMode = false;
+  renderInventory();
+});
+
+document.getElementById('btn-notebook').addEventListener('click', () => openNotebookModal());
+document.getElementById('btn-evidence').addEventListener('click', () => openEvidenceModal());
+document.getElementById('btn-hint').addEventListener('click', () => triggerMathHintGate());
+
+document.getElementById('btn-sound').addEventListener('click', (e) => {
+  const next = !sound.enabled;
+  sound.setEnabled(next);
+  e.target.textContent = next ? '♪ 开' : '♪ 关';
+  if (next) sound.playClick();
+});
+
+document.getElementById('btn-modal-close').addEventListener('click', () => {
+  sound.playClick();
+  closeModal();
+});
+
+elModalBackdrop.addEventListener('click', (e) => {
+  if (e.target === elModalBackdrop) {
+    sound.playClick();
+    closeModal();
+  }
+});
+
+// Keyboard support for PC Terminal PIN, Math Hint Gate & ESC close
+window.addEventListener('keydown', (e) => {
+  if (elModalBackdrop.classList.contains('hidden')) return;
+  if (e.key === 'Escape') {
+    closeModal();
+    return;
+  }
+  if (window.__activeMathKeyHandler) {
+    window.__activeMathKeyHandler(e);
+    return;
+  }
+  const pinDisp = document.getElementById('pc-pin-display');
+  if (pinDisp) {
+    if (/^[0-9]$/.test(e.key)) handlePcKey(e.key);
+    else if (e.key === 'Backspace') handlePcKey('C');
+    else if (e.key === 'Enter') handlePcKey('OK');
+  }
+});
+
+// Boot title ECG
+startTitleEcg();
