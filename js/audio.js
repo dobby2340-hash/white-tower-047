@@ -15,7 +15,8 @@ class SoundEngine {
     this.bgmPlaying = false;
     this.bgmDucked = false;
     this.bgmAudioFallback = null;
-    this.bgmTargetVol = 0.62;
+    this.bgmTargetVol = 0.22;
+    this.sfxTargetVol = 1.45;
     this.enabled = true;
     this._unlockBound = false;
   }
@@ -26,11 +27,11 @@ class SoundEngine {
       if (AudioCtx) {
         this.ctx = new AudioCtx();
         const comp = this.ctx.createDynamicsCompressor();
-        comp.threshold.value = -14;
-        comp.ratio.value = 4;
+        comp.threshold.value = -6;
+        comp.ratio.value = 3;
 
         this.sfxGain = this.ctx.createGain();
-        this.sfxGain.gain.value = this.enabled ? 0.72 : 0.0;
+        this.sfxGain.gain.value = this.enabled ? this.sfxTargetVol : 0.0;
         this.sfxGain.connect(comp);
         comp.connect(this.ctx.destination);
 
@@ -152,7 +153,7 @@ class SoundEngine {
             src.loop = true;
             src.connect(this.bgmGain);
             const now = this.ctx.currentTime;
-            const target = this.bgmDucked ? 0.12 : this.bgmTargetVol;
+            const target = this.bgmDucked ? 0.05 : this.bgmTargetVol;
             this.bgmGain.gain.cancelScheduledValues(now);
             this.bgmGain.gain.setValueAtTime(0.001, now);
             this.bgmGain.gain.setTargetAtTime(target, now, 0.45);
@@ -163,7 +164,7 @@ class SoundEngine {
           } catch (_) {}
         } else {
           const now = this.ctx.currentTime;
-          const target = this.bgmDucked ? 0.12 : this.bgmTargetVol;
+          const target = this.bgmDucked ? 0.05 : this.bgmTargetVol;
           this.bgmGain.gain.cancelScheduledValues(now);
           this.bgmGain.gain.setTargetAtTime(target, now, 0.25);
           return;
@@ -188,7 +189,7 @@ class SoundEngine {
     if (this.ctx && this.sfxGain) {
       const now = this.ctx.currentTime;
       this.sfxGain.gain.cancelScheduledValues(now);
-      this.sfxGain.gain.setTargetAtTime(flag ? 0.72 : 0.0, now, 0.08);
+      this.sfxGain.gain.setTargetAtTime(flag ? this.sfxTargetVol : 0.0, now, 0.08);
     }
     if (this.ctx && this.bgmGain) {
       const now = this.ctx.currentTime;
@@ -197,7 +198,7 @@ class SoundEngine {
         if (!this.bgmPlaying) {
           this.playBgm();
         } else {
-          const target = this.bgmDucked ? 0.12 : this.bgmTargetVol;
+          const target = this.bgmDucked ? 0.05 : this.bgmTargetVol;
           this.bgmGain.gain.setTargetAtTime(target, now, 0.2);
         }
       } else {
@@ -634,10 +635,10 @@ class SoundEngine {
     if (this.ctx && this.bgmGain) {
       const now = this.ctx.currentTime;
       this.bgmGain.gain.cancelScheduledValues(now);
-      this.bgmGain.gain.setTargetAtTime(this.bgmDucked ? 0.12 : this.bgmTargetVol, now, 0.16);
+      this.bgmGain.gain.setTargetAtTime(this.bgmDucked ? 0.05 : this.bgmTargetVol, now, 0.16);
     }
     if (this.bgmAudioFallback) {
-      this.bgmAudioFallback.volume = this.bgmDucked ? 0.12 : this.bgmTargetVol;
+      this.bgmAudioFallback.volume = this.bgmDucked ? 0.05 : this.bgmTargetVol;
     }
   }
 

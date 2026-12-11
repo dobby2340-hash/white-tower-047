@@ -154,9 +154,15 @@ let pcActiveTab = 'archive';
 const elTitleScreen = document.getElementById('title-screen');
 const elLoadingScreen = document.getElementById('loading-screen');
 const elLoadTitle = document.getElementById('load-title');
-const elLoadBarFill = document.getElementById('load-bar-fill');
+const elLoadRingArc = document.getElementById('load-ring-arc');
+const elLoadPct = document.getElementById('load-pct');
 const elLoadStatus = document.getElementById('load-status');
 const elBtnLoadRetry = document.getElementById('btn-load-retry');
+const elSaveSlotCard = document.getElementById('save-slot-card');
+const elBtnContinueSave = document.getElementById('btn-continue-save');
+const elBtnStartGame = document.getElementById('btn-start-game');
+const elUnlockedChapters = document.getElementById('unlocked-chapters');
+const elUnlockedRow = document.getElementById('unlocked-chapters-row');
 const elGameShell = document.getElementById('game-shell');
 const elEndScreen = document.getElementById('end-screen');
 const elSceneCanvas = document.getElementById('scene-canvas');
@@ -329,6 +335,9 @@ function renderAll() {
   renderNavBar();
   renderInventory();
   updateObjective();
+  if (!elGameShell.classList.contains('hidden')) {
+    saveGameState();
+  }
 }
 
 function renderNavBar() {
@@ -2214,17 +2223,186 @@ const ACT_LABELS = {
   act4: '第四幕 · B1 手术终章'
 };
 
-const NEXT_ACT_MAP = {
-  act1: 'act2',
-  act2: 'act3',
-  act3: 'act4',
-  act4: null
-};
+const ACT_SHORT_NAMES = ['', '第一幕', '第二幕', '第三幕', '第四幕'];
+const NEXT_ACT_MAP = { act1: 'act2', act2: 'act3', act3: 'act4', act4: null };
+const SAVE_KEY = 'white_tower_047_save_v1';
+const UNLOCK_KEY = 'white_tower_047_max_act_v1';
+
+function getActNumberForScene(sceneId) {
+  if (/^r(12|13|14)/.test(sceneId)) return 4;
+  if (/^r(10|11)/.test(sceneId)) return 3;
+  if (/^r(05|06|07|08|09)/.test(sceneId)) return 2;
+  return 1;
+}
+
+function getMaxUnlockedAct() {
+  try {
+    const v = parseInt(localStorage.getItem(UNLOCK_KEY) || '1', 10);
+    return Number.isFinite(v) ? Math.max(1, Math.min(4, v)) : 1;
+  } catch (_) {
+    return 1;
+  }
+}
+
+function unlockActProgress(actNum) {
+  try {
+    const cur = getMaxUnlockedAct();
+    if (actNum > cur) {
+      localStorage.setItem(UNLOCK_KEY, String(Math.min(4, actNum)));
+    }
+  } catch (_) {}
+}
+
+function saveGameState() {
+  if (state.stealthActive || guardSequenceRunning) return;
+  try {
+    const actNum = getActNumberForScene(state.scene);
+    unlockActProgress(actNum);
+    const payload = {
+      version: 1,
+      savedAt: Date.now(),
+      actNum,
+      elapsedSec: Math.max(1, Math.round((Date.now() - state.startTime) / 1000)),
+      scene: state.scene,
+      inventory: [...state.inventory],
+      evidences: [...state.evidences],
+      clues: state.clues.map((c) => ({ title: c.title, text: c.text })),
+      orderlyAt: state.orderlyAt,
+      power: { ...state.power },
+      guardCutsceneStage: state.guardCutsceneStage,
+      paintingFilterOn: state.paintingFilterOn,
+      r13RedLightOn: state.r13RedLightOn,
+      unlockedHints: { ...state.unlockedHints },
+      flags: { ...state.flags }
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+  } catch (_) {}
+}
+
+function loadSavedGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !data.scene || !ROOM_META[data.scene] || !data.flags) return null;
+    return data;
+  } catch (_) {
+    return null;
+  }
+}
+
+function formatSaveClock(ts) {
+  try {
+    const d = new Date(ts);
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${mm}-${dd} ${hh}:${mi}`;
+  } catch (_) {
+    return '';
+  }
+}
+
+function renderTitleSaveUI() {
+  const saved = loadSavedGame();
+  const maxAct = Math.max(getMaxUnlockedAct(), saved ? saved.actNum || 1 : 1);
+
+  if (saved && elSaveSlotCard && elBtnContinueSave) {
+    const meta = ROOM_META[saved.scene] || { name: '白塔疗养院' };
+    document.getElementById('save-act-tag').textContent = `自动存档 · ${ACT_SHORT_NAMES[saved.actNum || 1]}`;
+    document.getElementById('save-time-tag').textContent = formatSaveClock(saved.savedAt);
+    document.getElementById('save-room-name').textContent = meta.name;
+    document.getElementById('save-ev-badge').textContent = `罪证 ${(saved.evidences || []).length} / 5`;
+    elSaveSlotCard.classList.remove('hidden');
+    elBtnContinueSave.classList.remove('hidden');
+    elBtnStartGame.className = 'btn-dossier-secondary';
+    elBtnStartGame.innerHTML = '重新开始（第一幕）';
+  } else {
+    if (elSaveSlotCard) elSaveSlotCard.classList.add('hidden');
+    if (elBtnContinueSave) elBtnContinueSave.classList.add('hidden');
+    elBtnStartGame.className = 'btn-dossier-primary';
+    elBtnStartGame.innerHTML = '<span class="btn-corner tl"></span><span class="btn-corner br"></span>推 门 而 入';
+  }
+
+  if (elUnlockedChapters && elUnlockedRow) {
+    if (maxAct >= 2) {
+      elUnlockedChapters.classList.remove('hidden');
+      elUnlockedRow.innerHTML = '';
+      for (let a = 1; a <= maxAct; a++) {
+        const btn = document.createElement('button');
+        btn.className = 'uc-chip';
+        btn.textContent = ACT_SHORT_NAMES[a];
+        btn.addEventListener('click', () => {
+          sound.init();
+          sound.playUnlock();
+          if (titleAnimId) {
+            cancelAnimationFrame(titleAnimId);
+            titleAnimId = null;
+          }
+          const actKey = `act${a}`;
+          runWithActPreload(actKey, { includeBgm: true, forceShow: true }, () => {
+            if (a === 1) startFreshAct1();
+            else if (a === 2) startDirectAct2();
+            else if (a === 3) startDirectAct3();
+            else if (a === 4) startDirectAct4();
+          });
+        });
+        elUnlockedRow.appendChild(btn);
+      }
+    } else {
+      elUnlockedChapters.classList.add('hidden');
+      elUnlockedRow.innerHTML = '';
+    }
+  }
+}
+
+function resumeFromSave(saved) {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  closeModal();
+  guardSequenceRunning = false;
+
+  const fresh = createInitialState();
+  state = {
+    ...fresh,
+    scene: saved.scene,
+    inventory: Array.isArray(saved.inventory) ? saved.inventory.filter((id) => ITEMS[id]) : [],
+    evidences: Array.isArray(saved.evidences) ? saved.evidences : [],
+    clues: Array.isArray(saved.clues) && saved.clues.length ? saved.clues : fresh.clues,
+    orderlyAt: saved.orderlyAt || 'nurse',
+    power: { ...fresh.power, ...(saved.power || {}) },
+    guardCutsceneStage: saved.guardCutsceneStage || (saved.flags?.guardAsleep ? 'collapse' : 'none'),
+    paintingFilterOn: Boolean(saved.paintingFilterOn),
+    r13RedLightOn: Boolean(saved.r13RedLightOn),
+    unlockedHints: { ...(saved.unlockedHints || {}) },
+    startTime: Date.now() - (saved.elapsedSec || 0) * 1000,
+    flags: { ...fresh.flags, ...(saved.flags || {}) }
+  };
+
+  elTitleScreen.classList.add('hidden');
+  elEndScreen.classList.add('hidden');
+  elGameShell.classList.remove('hidden');
+  startRenderLoop();
+  renderAll();
+  ensureAmbientEcg();
+  const meta = ROOM_META[state.scene] || { name: '白塔疗养院' };
+  say(`已续读上次档案，当前位置：【${meta.name}】。`);
+}
+
+function setLoaderProgress(pct, statusText) {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  if (elLoadRingArc) {
+    const circ = 314.16;
+    elLoadRingArc.style.strokeDashoffset = String(circ * (1 - clamped / 100));
+  }
+  if (elLoadPct) elLoadPct.textContent = `${clamped}%`;
+  if (elLoadStatus && statusText) elLoadStatus.textContent = statusText;
+}
 
 async function runWithActPreload(actKey, { includeBgm = true, forceShow = false } = {}, onReady) {
   const needShow = forceShow || !renderer.isActLoaded(actKey);
   if (includeBgm) {
-    // Fire BGM download + Web Audio playback in background without blocking scene render!
     sound.playBgm();
   }
 
@@ -2234,19 +2412,17 @@ async function runWithActPreload(actKey, { includeBgm = true, forceShow = false 
     elLoadingScreen.classList.remove('hidden');
     if (elBtnLoadRetry) elBtnLoadRetry.classList.add('hidden');
     elLoadTitle.textContent = ACT_LABELS[actKey] || '现场档案调取中';
-    elLoadBarFill.style.width = '5%';
-    elLoadStatus.textContent = '正在优先载入首帧场景 · 0%';
+    setLoaderProgress(3, '正在校准现场档案通道……');
 
     const res = await renderer.preloadActAssets(actKey, {
       onProgress: (done, total) => {
         const pct = total > 0 ? Math.round((done / total) * 100) : 100;
-        elLoadBarFill.style.width = `${Math.max(5, pct)}%`;
-        elLoadStatus.textContent = `已加载高清档案 ${done} / ${total}（${pct}%）`;
+        setLoaderProgress(Math.max(5, pct), `正在核对现场影像 · ${done} / ${total}`);
       }
     });
 
     if (!res.entryReady) {
-      elLoadStatus.textContent = '当前网络连接超时，首帧画面尚未到达';
+      setLoaderProgress(0, '当前网络连接超时，首帧画面尚未到达');
       if (elBtnLoadRetry) {
         elBtnLoadRetry.classList.remove('hidden');
         elBtnLoadRetry.onclick = () => runWithActPreload(actKey, { includeBgm, forceShow: true }, onReady);
@@ -2254,9 +2430,8 @@ async function runWithActPreload(actKey, { includeBgm = true, forceShow = false 
       return;
     }
 
-    elLoadBarFill.style.width = '100%';
-    elLoadStatus.textContent = '全部档案就绪 · 100%';
-    await new Promise((r) => setTimeout(r, 150));
+    setLoaderProgress(100, '档案同步完成');
+    await new Promise((r) => setTimeout(r, 180));
     elLoadingScreen.classList.add('hidden');
   }
 
@@ -2725,61 +2900,59 @@ function resetFullGame() {
   say('头好痛……我为什么会躺在 307 隔离病房里？手腕上这枚冷绿光手环怎么也扯不下来……');
 }
 
+function ensureAmbientEcg() {
+  if (!ecgIntervalId) {
+    ecgIntervalId = setInterval(() => {
+      if (state.scene === 'r01' && !elGameShell.classList.contains('hidden')) {
+        sound.playEcgBeep();
+      }
+    }, 3400);
+  }
+}
+
+function startFreshAct1() {
+  stopStealthCountdown();
+  stopCallBellLoop();
+  closeModal();
+  guardSequenceRunning = false;
+  state = createInitialState();
+  elTitleScreen.classList.add('hidden');
+  elEndScreen.classList.add('hidden');
+  elGameShell.classList.remove('hidden');
+  startRenderLoop();
+  renderAll();
+  ensureAmbientEcg();
+  say('头好痛……我为什么会躺在 307 隔离病房里？手腕上这枚冷绿光手环怎么也扯不下来……先检查一下病房四周吧。');
+}
+
 // ===== Global Event Wiring =====
-document.getElementById('btn-start-game').addEventListener('click', () => {
+elBtnStartGame.addEventListener('click', () => {
   sound.init();
   sound.playUnlock();
   if (titleAnimId) {
     cancelAnimationFrame(titleAnimId);
     titleAnimId = null;
   }
-  runWithActPreload('act1', { includeBgm: true, forceShow: true }, () => {
-    elTitleScreen.classList.add('hidden');
-    elGameShell.classList.remove('hidden');
-    startRenderLoop();
-    renderAll();
-    say('头好痛……我为什么会躺在 307 隔离病房里？手腕上这枚冷绿光手环怎么也扯不下来……先检查一下病房四周吧。');
+  runWithActPreload('act1', { includeBgm: true, forceShow: true }, () => startFreshAct1());
+});
 
-    // Subtle ambient ECG beep while in 307
-    if (!ecgIntervalId) {
-      ecgIntervalId = setInterval(() => {
-        if (state.scene === 'r01' && !elGameShell.classList.contains('hidden')) {
-          sound.playEcgBeep();
-        }
-      }, 3400);
+if (elBtnContinueSave) {
+  elBtnContinueSave.addEventListener('click', () => {
+    const saved = loadSavedGame();
+    if (!saved) {
+      elBtnStartGame.click();
+      return;
     }
+    sound.init();
+    sound.playUnlock();
+    if (titleAnimId) {
+      cancelAnimationFrame(titleAnimId);
+      titleAnimId = null;
+    }
+    const actKey = `act${saved.actNum || getActNumberForScene(saved.scene)}`;
+    runWithActPreload(actKey, { includeBgm: true, forceShow: true }, () => resumeFromSave(saved));
   });
-});
-
-document.getElementById('btn-start-act2').addEventListener('click', () => {
-  sound.init();
-  sound.playUnlock();
-  if (titleAnimId) {
-    cancelAnimationFrame(titleAnimId);
-    titleAnimId = null;
-  }
-  runWithActPreload('act2', { includeBgm: true, forceShow: true }, () => startDirectAct2());
-});
-
-document.getElementById('btn-start-act3').addEventListener('click', () => {
-  sound.init();
-  sound.playUnlock();
-  if (titleAnimId) {
-    cancelAnimationFrame(titleAnimId);
-    titleAnimId = null;
-  }
-  runWithActPreload('act3', { includeBgm: true, forceShow: true }, () => startDirectAct3());
-});
-
-document.getElementById('btn-start-act4').addEventListener('click', () => {
-  sound.init();
-  sound.playUnlock();
-  if (titleAnimId) {
-    cancelAnimationFrame(titleAnimId);
-    titleAnimId = null;
-  }
-  runWithActPreload('act4', { includeBgm: true, forceShow: true }, () => startDirectAct4());
-});
+}
 
 elBtnInspect.addEventListener('click', () => {
   if (state.selectedItem) openInspectModal(state.selectedItem);
@@ -2844,6 +3017,7 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Boot title ECG & silently prefetch BGM ArrayBuffer on Title Screen for instant audio start
+// Boot title ECG, render LocalStorage save / unlocked chapters & silently prefetch BGM
+renderTitleSaveUI();
 startTitleEcg();
 sound.preloadBgm();

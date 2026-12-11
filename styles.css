@@ -1596,53 +1596,190 @@ body {
   animation: pulseDot 1.1s infinite;
 }
 
-/* ===== Dark-Noir Act Preloader Screen ===== */
-.load-card {
+/* ===== Title Screen Auto-Save Dossier Card & Unlocked Chapters ===== */
+.save-slot-card {
+  width: 100%;
+  max-width: 286px;
+  margin: 0 auto 18px;
+  padding: 11px 14px;
+  background: linear-gradient(180deg, rgba(16, 22, 26, 0.86) 0%, rgba(9, 13, 16, 0.92) 100%);
+  border: 1px solid rgba(201, 162, 94, 0.36);
+  border-left: 3px solid var(--brass);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+  text-align: left;
+}
+
+.save-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.save-act-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 1px;
+  color: var(--brass);
+}
+
+.save-time-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--bone-muted);
+}
+
+.save-card-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.save-room-name {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--bone-bright);
+  letter-spacing: 1px;
+}
+
+.save-ev-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #a8d4c5;
+}
+
+.unlocked-chapters {
+  margin-top: 18px;
+  width: 100%;
+  max-width: 300px;
+  text-align: center;
+}
+
+.uc-label {
+  font-family: var(--font-serif);
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--bone-muted);
+  margin-bottom: 8px;
+}
+
+.uc-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+
+.uc-chip {
+  cursor: pointer;
+  background: rgba(12, 17, 20, 0.8);
+  border: 1px solid rgba(201, 162, 94, 0.34);
+  color: var(--bone-main);
+  font-family: var(--font-serif);
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding: 5px 11px;
+  transition: border-color 0.18s, color 0.18s, background 0.18s;
+}
+
+.uc-chip:hover,
+.uc-chip:active {
+  border-color: var(--brass);
+  color: #f4dca6;
+  background: rgba(201, 162, 94, 0.14);
+}
+
+/* ===== Cinema Intertitle Borderless Preloader ===== */
+.loading-screen {
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(20, 32, 36, 0.55) 0%, rgba(4, 7, 9, 0.96) 72%),
+    url("assets/scenes/r02_corridor.webp") center / cover no-repeat;
+}
+
+.load-stage {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 340px;
-  padding: 34px 24px 30px;
-  background: rgba(8, 12, 14, 0.94);
-  border: 1px solid rgba(201, 162, 94, 0.42);
-  outline: 1px solid rgba(201, 162, 94, 0.12);
-  outline-offset: -5px;
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.92);
+  max-width: 320px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
 }
 
-.load-bar-track {
-  width: 100%;
-  height: 7px;
-  background: #060a0c;
-  border: 1px solid rgba(201, 162, 94, 0.36);
-  padding: 1px;
-  margin: 14px 0 12px;
-  overflow: hidden;
+.load-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 3px;
+  color: rgba(201, 162, 94, 0.72);
+  margin-bottom: 24px;
 }
 
-.load-bar-fill {
+.load-dial-wrap {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  margin-bottom: 26px;
+  filter: drop-shadow(0 0 20px rgba(201, 162, 94, 0.18));
+}
+
+.load-dial-svg {
+  width: 100%;
   height: 100%;
-  width: 0%;
-  background: linear-gradient(90deg, #8a6c3a 0%, #c9a25e 60%, #f2d99d 100%);
-  box-shadow: 0 0 10px rgba(201, 162, 94, 0.55);
-  transition: width 0.18s ease-out;
+  display: block;
+}
+
+#load-ring-arc {
+  transition: stroke-dashoffset 0.22s ease-out;
+  filter: drop-shadow(0 0 6px rgba(201, 162, 94, 0.65));
+}
+
+.load-dial-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.load-case-mini {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--bone-muted);
+}
+
+.load-pct {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--bone-bright);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+
+.load-chapter-title {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 3.5px;
+  color: var(--bone-bright);
+  margin-bottom: 8px;
+}
+
+.load-orn {
+  margin: 4px 0 14px;
 }
 
 .load-status {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.8px;
-  color: var(--brass);
-  margin-bottom: 10px;
-}
-
-.load-tip {
   font-family: var(--font-serif);
-  font-size: 11.5px;
-  line-height: 1.6;
-  color: var(--bone-muted);
+  font-size: 12.5px;
+  letter-spacing: 1px;
+  color: rgba(201, 162, 94, 0.88);
+  min-height: 20px;
 }

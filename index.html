@@ -21,50 +21,76 @@
           <span class="orn-diamond">◆</span>
           <span class="orn-line"></span>
         </div>
-        <p class="game-subtitle">全四幕完整版 · 3F 隔离 / 2F 诊疗安保 / B1 手术终章</p>
+        <p class="game-subtitle">午夜 01:00 · 逃离白塔疗养院</p>
         <canvas id="title-ecg" width="380" height="56"></canvas>
         <p class="title-desc">
           凌晨一点，你在反锁的 307 病房醒来。<br />
           手腕上焊死的病患手环刻着 <strong>NO.047 · 03:00 VIP</strong>。<br />
-          趁手术开始前，查明真相，逃离三楼。
+          趁手术开始前，查明真相，逃离白塔。
         </p>
+
+        <!-- Auto-Save Dossier Card (shown automatically when a save exists) -->
+        <div id="save-slot-card" class="save-slot-card hidden">
+          <div class="save-card-head">
+            <span id="save-act-tag" class="save-act-tag">存档 · 第一幕</span>
+            <span id="save-time-tag" class="save-time-tag">--:--</span>
+          </div>
+          <div class="save-card-main">
+            <span id="save-room-name" class="save-room-name">307 隔离病房</span>
+            <span id="save-ev-badge" class="save-ev-badge">罪证 0 / 5</span>
+          </div>
+        </div>
+
         <div class="title-actions">
+          <button id="btn-continue-save" class="btn-dossier-primary hidden">
+            <span class="btn-corner tl"></span>
+            <span class="btn-corner br"></span>
+            继 续 档 案
+          </button>
           <button id="btn-start-game" class="btn-dossier-primary">
             <span class="btn-corner tl"></span>
             <span class="btn-corner br"></span>
             推 门 而 入
           </button>
-          <button id="btn-start-act2" class="btn-dossier-secondary" style="font-size:13px;padding:9px 22px;letter-spacing:2px;">
-            直接进入第二幕 · 2F 诊疗区
-          </button>
-          <button id="btn-start-act3" class="btn-dossier-secondary" style="font-size:13px;padding:9px 22px;letter-spacing:2px;">
-            直接进入第三幕 · 行政安保区
-          </button>
-          <button id="btn-start-act4" class="btn-dossier-secondary" style="font-size:13px;padding:9px 22px;letter-spacing:2px;">
-            直接进入第四幕 · B1 手术终章
-          </button>
         </div>
+
+        <!-- Progressive Unlocked Chapters Strip (revealed as the player reaches Acts 2-4) -->
+        <div id="unlocked-chapters" class="unlocked-chapters hidden">
+          <div class="uc-label">已解锁章节</div>
+          <div id="unlocked-chapters-row" class="uc-row"></div>
+        </div>
+
         <p class="title-tips">点击画面调查 · 轻触空白处显露线索 · 建议佩戴耳机</p>
       </div>
     </div>
 
-    <!-- Atmospheric Dark-Noir Act Asset Preloader -->
-    <div id="loading-screen" class="overlay-screen hidden">
+    <!-- Cinema Intertitle Archival Preloader (Borderless Full-Screen Noir) -->
+    <div id="loading-screen" class="overlay-screen loading-screen hidden">
       <div class="cinema-grain"></div>
-      <div class="load-card">
-        <div class="case-stamp">ARCHIVE LOADING // 现场档案调取中</div>
-        <h2 id="load-title" class="game-title end-title-sm">正在进入第一幕</h2>
-        <div class="title-ornament">
+      <div class="load-stage">
+        <div class="load-tag">CASE 047 // 现场档案同步</div>
+
+        <div class="load-dial-wrap">
+          <svg viewBox="0 0 140 140" class="load-dial-svg" aria-hidden="true">
+            <circle cx="70" cy="70" r="62" fill="none" stroke="rgba(201,162,94,0.14)" stroke-width="1" stroke-dasharray="2 5.5"/>
+            <circle cx="70" cy="70" r="50" fill="none" stroke="rgba(201,162,94,0.16)" stroke-width="2"/>
+            <circle id="load-ring-arc" cx="70" cy="70" r="50" fill="none" stroke="#c9a25e" stroke-width="2.4" stroke-linecap="round"
+              stroke-dasharray="314.16" stroke-dashoffset="314.16" transform="rotate(-90 70 70)"/>
+          </svg>
+          <div class="load-dial-center">
+            <span class="load-case-mini">NO.047</span>
+            <span id="load-pct" class="load-pct">0%</span>
+          </div>
+        </div>
+
+        <h2 id="load-title" class="load-chapter-title">第一幕 · 3F 隔离病房</h2>
+        <div class="title-ornament load-orn">
           <span class="orn-line"></span>
           <span class="orn-diamond">◆</span>
           <span class="orn-line"></span>
         </div>
-        <div class="load-bar-track">
-          <div id="load-bar-fill" class="load-bar-fill"></div>
-        </div>
-        <div id="load-status" class="load-status">准备调取影像与音频档案 · 0%</div>
-        <button id="btn-load-retry" class="btn-dossier-primary hidden" style="margin:6px 0 10px;font-size:13.5px;padding:9px 22px;">网络较慢 · 点击重试加载</button>
-        <p class="load-tip">本幕全部高清画面下载完成后自动开始，房间切换零卡顿</p>
+        <div id="load-status" class="load-status">正在核对现场影像 · 0 / 14</div>
+        <button id="btn-load-retry" class="btn-dossier-primary hidden" style="margin-top:16px;font-size:13.5px;padding:10px 26px;">网络较慢 · 点击重试</button>
       </div>
     </div>
 
