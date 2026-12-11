@@ -244,9 +244,9 @@ export function getSceneHotspots(sceneId, state) {
 
   if (sceneId === 'r11_safe') {
     const spots = [];
-    if (!f.tookAdminKeycard) spots.push({ id: 'r11_safe_admincard', label: '管理员密钥卡', rect: [82, 462, 124, 106] });
-    if (!f.tookLinmoDossier) spots.push({ id: 'r11_safe_dossier', label: '绝密档案·A-09', rect: [162, 400, 198, 166] });
-    if (!f.tookRedFilter) spots.push({ id: 'r11_safe_filter', label: '红色光学滤镜片', rect: [326, 406, 106, 84] });
+    if (!f.tookAdminKeycard) spots.push({ id: 'r11_safe_admincard', label: '管理员密钥卡', rect: [82, 464, 114, 98] });
+    if (!f.tookLinmoDossier) spots.push({ id: 'r11_safe_dossier', label: '绝密档案·A-09', rect: [176, 402, 178, 158] });
+    if (!f.tookRedFilter) spots.push({ id: 'r11_safe_filter', label: '红色光学滤镜片', rect: [330, 404, 102, 82] });
     return spots;
   }
 

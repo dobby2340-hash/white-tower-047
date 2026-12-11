@@ -2206,7 +2206,33 @@ function triggerRadioHint() {
   );
 }
 
-// ===== Endings =====
+// ===== Endings (Vertical 3-Panel Graphic-Novel Comic Strips) =====
+function renderEndingComic(panels, { danger = false } = {}) {
+  const elComic = document.getElementById('end-comic-strip');
+  if (!elComic) return;
+  if (!panels || panels.length === 0) {
+    elComic.innerHTML = '';
+    elComic.className = 'end-comic-strip hidden';
+    elEndScreen.classList.remove('end-screen-comic');
+    return;
+  }
+  elComic.className = `end-comic-strip${danger ? ' comic-danger' : ''}`;
+  elComic.innerHTML = panels
+    .map(
+      (p, idx) => `
+      <article class="comic-panel">
+        <div class="comic-art-box">
+          <img class="comic-art-img" src="${p.img}" alt="${p.tag}" loading="eager" decoding="async" />
+          <span class="comic-step-tag">第 0${idx + 1} 格 · ${p.tag}</span>
+        </div>
+        <div class="comic-caption">${p.caption}</div>
+      </article>`
+    )
+    .join('');
+  elEndScreen.classList.add('end-screen-comic');
+  elEndScreen.scrollTop = 0;
+}
+
 function triggerBadEndingCaught() {
   sound.playError();
   const elBadge = document.getElementById('end-badge');
@@ -2219,8 +2245,27 @@ function triggerBadEndingCaught() {
   elBadge.textContent = 'BAD END // CAUGHT';
   elBadge.className = 'case-stamp danger';
   elTitle.textContent = '03:00 的手术灯';
-  elDesc.innerHTML =
-    '刺眼的强光手电瞬间照住了你的脸。还没来得及后退，高压电击棍的蓝弧就在视野里炸开……<br/>当你再次恢复微弱意识时，头顶冰冷的无影灯已经缓缓亮起。';
+  renderEndingComic(
+    [
+      {
+        img: 'assets/endings/end_bad_caught_1.webp',
+        tag: '强光截停',
+        caption: '刺眼的强光手电瞬间封死退路，值班护工扑上走廊，高压电击棍的蓝弧在你视野里轰然炸开。'
+      },
+      {
+        img: 'assets/endings/end_bad_caught_2.webp',
+        tag: '重返囚笼',
+        caption: '冰冷的皮质束缚带将你死死锁在转运推车上，左手腕那枚 <strong>NO.047</strong> 手环在暗绿长廊里泛着幽光。'
+      },
+      {
+        img: 'assets/endings/end_bad_caught_3.webp',
+        tag: '准时清仓',
+        caption: '凌晨 <strong>03:00</strong>，B1-VIP01 手术室的无影灯准时点亮。这一次，再也没有人能听见你的呼救……'
+      }
+    ],
+    { danger: true }
+  );
+  elDesc.innerHTML = '<span style="color:#d98b90;">复盘提示：粘住 308 呼叫铃后退出走廊，第一时间躲进左侧【金属杂物柜】避开巡逻护工。</span>';
   elStats.innerHTML = '';
 
   btnPrimary.textContent = '退回 308 门口重试（不丢进度）';
@@ -2513,6 +2558,7 @@ function triggerAct2Complete() {
   elBadge.textContent = 'ACT II COMPLETE // 暗影潜入';
   elBadge.className = 'case-stamp';
   elTitle.textContent = '第二幕通关';
+  renderEndingComic(null);
   elDesc.innerHTML = `
     2F 监控已彻底黑屏。你攥紧手里研好的【无味催眠药粉】与【污染血样条码】，借着阴影悄无声息滑入 <strong>2F 行政与安保区</strong>。<br/>
     化验室终端里闪现的 <strong>原员工工号 A-0█</strong>，以及门后值班保安监控台里封存的半年前录像——真相就在前方。<br/>
@@ -2590,6 +2636,7 @@ function triggerAct3Complete() {
   elBadge.textContent = 'ACT III COMPLETE // 烈性报废直通 B1';
   elBadge.className = 'case-stamp';
   elTitle.textContent = '第三幕通关';
+  renderEndingComic(null);
   elDesc.innerHTML = `
     你抬起手腕贴向感应区——<strong>“警告！检测到烈性传染病原体报废体！全员紧急避让！”</strong>刺耳的生化隔离警报瞬间炸响，楼道里持械奔来的安保人员脸色剧变、仓皇退避！<br/>
     铅封铁门在你身后缓缓合拢。作为<strong>卧底调查记者 A-09 林默</strong>，你正乘着污物隔离升降机直坠地下 B1 手术室——去救出对讲机另一端的周明远，并彻底掀翻白塔。<br/>
@@ -2654,8 +2701,27 @@ function triggerBadEndingZhou() {
   elBadge.textContent = 'BAD END // BETRAYED';
   elBadge.className = 'case-stamp danger';
   elTitle.textContent = '无影灯下的背叛';
-  elDesc.innerHTML =
-    '隔离舱气锁弹开的刹那，一道寒光迎面袭来——里面根本不是无辜病友，而是被沈院长关押的前主刀主任<strong>周明远</strong>！<br/>镇静针剂刺入颈侧，你耳边最后回荡着他的冷笑：“谢了，林医生。你的 047 血型，刚好帮我抵掉尾款……”';
+  renderEndingComic(
+    [
+      {
+        img: 'assets/endings/end_bad_zhou_1.webp',
+        tag: '假面揭晓',
+        caption: '隔离舱气锁弹开的一瞬，步出猩红雾气的并非无辜病友“019”，而是被反锁在此的前主刀主任<strong>周明远</strong>！'
+      },
+      {
+        img: 'assets/endings/end_bad_zhou_2.webp',
+        tag: '致命冷针',
+        caption: '你踉跄后退撞翻器械盘，泛着淡蓝微光的强效镇静剂却已狠狠扎入颈侧：“谢了，林医生，替我开门。”'
+      },
+      {
+        img: 'assets/endings/end_bad_zhou_3.webp',
+        tag: '沦为筹码',
+        caption: '无影灯刺白的光晕逐渐吞没视线，耳边只剩周明远的冷笑：“你的 <strong>047 罕见血型</strong>，刚好帮我抵掉境外尾款……”'
+      }
+    ],
+    { danger: true }
+  );
+  elDesc.innerHTML = '<span style="color:#d98b90;">复盘提示：绝不可轻信单向玻璃后的伪装！先用【红色光学滤镜片】照亮无影灯识破真面目，再反锁并拉响警报。</span>';
   elStats.innerHTML = '';
 
   btnPrimary.textContent = '退回 B1 手术室重试（不丢进度）';
@@ -2691,11 +2757,24 @@ function triggerNormalEnding() {
   elBadge.textContent = 'NORMAL END // 黎明孤影';
   elBadge.className = 'case-stamp';
   elTitle.textContent = '黎明孤影';
-  elDesc.innerHTML = `
-    你冲入刺骨的破晓风雪，一路狂奔逃出白塔山道，终于保住了自己的性命。<br/>
-    但因未能集齐并上传全部 5 份铁证（当前已收集 <strong>${state.evidences.length}/5</strong>${state.flags.evidenceUploaded ? '' : '，且尚未完成加密上传'}），次日警方突袭时，白塔疗养院已被一场蓄意大火烧成空壳，沈院长与境外买家就此人间蒸发……<br/>
-    <span style="color:#c9a25e;font-size:12px;">提示：集齐全部 5 份核心罪证并在 B1 码头通信站加密上传，即可解锁真结局《白塔倾覆》！</span>
-  `;
+  renderEndingComic([
+    {
+      img: 'assets/endings/end_normal_1.webp',
+      tag: '孤身突围',
+      caption: '货运卷帘总门升起，你一头扎进刺骨的破晓暴雪，沿着漆黑的盘山林道拼命奔逃，终于从屠宰场死里逃生。'
+    },
+    {
+      img: 'assets/endings/end_normal_2.webp',
+      tag: '焚证灭迹',
+      caption: `因未能集齐并上传全部 5 份核心铁证（当前 <strong>${state.evidences.length}/5</strong>${state.flags.evidenceUploaded ? '' : '，未完成加密上传'}），次日警方赶到前，白塔已被蓄意纵火焚成空壳，沈院长与买家趁雾潜逃。`
+    },
+    {
+      img: 'assets/endings/end_normal_3.webp',
+      tag: '未竟之誓',
+      caption: '苍白晨雾中，你孤身站在公路护栏边回望远处仍在冒烟的白塔残影。你活下来了——但黑幕仍在暗处延续。'
+    }
+  ]);
+  elDesc.innerHTML = '<span style="color:#c9a25e;">真结局线索：集齐全部 <strong>5 份核心罪证</strong> 并在 B1 码头通信站完成加密上传，即可解锁真结局《白塔倾覆》！</span>';
 
   elStats.innerHTML = `
     <div class="stat-pill">
@@ -2744,11 +2823,24 @@ function triggerTrueEnding() {
   elBadge.textContent = 'TRUE END // 白塔倾覆';
   elBadge.className = 'case-stamp';
   elTitle.textContent = '白塔倾覆';
-  elDesc.innerHTML = `
-    全部 <strong>5 份核心铁证</strong> 已穿透山雾同步送达专案组与各大新闻网！<br/>
-    你冲出卷帘总门步入破晓漫天飞雪，用力扯断手腕上那枚冰冷的 <strong>NO.047</strong> 电子手环扔进雪堆。身后白塔警铃失控嘶鸣，盘山公路尽头，连绵刺眼的红蓝警灯正划破漫长黑夜呼啸而来——<br/>
-    <span style="color:#c9a25e;font-size:12.5px;">卧底调查员 A-09 林默，归队。那 68 个被抹去的名字，终于等来了天亮。</span>
-  `;
+  renderEndingComic([
+    {
+      img: 'assets/endings/end_true_1.webp',
+      tag: '扯断枷锁',
+      caption: '全部 <strong>5 份核心铁证</strong> 穿透山雾成功传出！你冲出 B1 货运总门踏入漫天飞雪，狠狠扯断手腕上的 <strong>NO.047</strong> 电子手环扔进雪堆。'
+    },
+    {
+      img: 'assets/endings/end_true_2.webp',
+      tag: '警灯围山',
+      caption: '破晓微光刺破深山黑夜，盘山公路尽头警笛长鸣——大批专案组警车与特警防暴车呼啸合围，彻底封死白塔疗养院全部出口。'
+    },
+    {
+      img: 'assets/endings/end_true_3.webp',
+      tag: '沉冤昭雪',
+      caption: '朝阳跃出雪岭，沈院长与周明远戴着手铐被押上警车。卧底调查员 <strong>A-09 林默</strong> 亮出工牌归队——那 68 个被抹去的名字，终于等来了天亮。'
+    }
+  ]);
+  elDesc.innerHTML = '<span style="color:#c9a25e;">全 5 份铁证圆满收集 · 案件告破，感谢你陪伴林默走完白塔长夜。</span>';
 
   elStats.innerHTML = `
     <div class="stat-pill">

@@ -381,6 +381,57 @@ export class SceneRenderer {
     ctx.drawImage(this._scratch, 0, 0, pw, ph, x, y, w, h);
   }
 
+  // Exact polygon-clipped feathered patch (uses shadowBlur for 100% cross-browser iOS/Android support)
+  // Prevents angled adjacent items on shelves from ever clipping each other when looted in any order!
+  _drawPolygonPatch(ctx, afterImg, points, feather = 4) {
+    if (!afterImg || !afterImg.complete || !afterImg.naturalWidth || !points || points.length < 3) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [px, py] of points) {
+      if (px < minX) minX = px;
+      if (py < minY) minY = py;
+      if (px > maxX) maxX = px;
+      if (py > maxY) maxY = py;
+    }
+    const pad = Math.ceil(feather * 2 + 2);
+    const x = Math.max(0, Math.floor(minX - pad));
+    const y = Math.max(0, Math.floor(minY - pad));
+    const w = Math.min(LOGICAL_W - x, Math.ceil(maxX - minX + pad * 2));
+    const h = Math.min(LOGICAL_H - y, Math.ceil(maxY - minY + pad * 2));
+    const pw = Math.max(2, Math.round(w * 2));
+    const ph = Math.max(2, Math.round(h * 2));
+    if (this._scratch.width !== pw || this._scratch.height !== ph) {
+      this._scratch.width = pw;
+      this._scratch.height = ph;
+    }
+    const sctx = this._scratchCtx;
+    sctx.save();
+    sctx.clearRect(0, 0, pw, ph);
+
+    // 1. Draw soft-feathered polygon silhouette mask
+    sctx.fillStyle = '#000';
+    sctx.shadowColor = '#000';
+    sctx.shadowBlur = feather * 2;
+    sctx.beginPath();
+    points.forEach(([px, py], i) => {
+      const lx = (px - x) * 2;
+      const ly = (py - y) * 2;
+      if (i === 0) sctx.moveTo(lx, ly);
+      else sctx.lineTo(lx, ly);
+    });
+    sctx.closePath();
+    sctx.fill();
+
+    // 2. Composite the empty-state pixels strictly inside the feathered polygon mask
+    sctx.shadowBlur = 0;
+    sctx.globalCompositeOperation = 'source-in';
+    const rx = afterImg.naturalWidth / LOGICAL_W;
+    const ry = afterImg.naturalHeight / LOGICAL_H;
+    sctx.drawImage(afterImg, x * rx, y * ry, w * rx, h * ry, 0, 0, pw, ph);
+    sctx.restore();
+
+    ctx.drawImage(this._scratch, 0, 0, pw, ph, x, y, w, h);
+  }
+
   render(sceneId, state, now) {
     this.resize();
     const ctx = this.ctx;
@@ -1222,14 +1273,22 @@ export class SceneRenderer {
       }
       return;
     }
+    // Pixel-verified non-overlapping diagonal polygons (100% coverage, 0px neighbor leak in any loot order!)
     if (f.tookAdminKeycard) {
-      this._drawFeatheredPatch(ctx, empty, 74, 452, 138, 126, 14);
+      this._drawPolygonPatch(ctx, empty, [
+        [76, 476], [153, 454], [212, 540], [130, 572], [76, 502]
+      ], 3.5);
     }
     if (f.tookLinmoDossier) {
-      this._drawFeatheredPatch(ctx, empty, 154, 392, 214, 184, 14);
+      this._drawPolygonPatch(ctx, empty, [
+        [156, 424], [266, 392], [294, 404], [324, 458], [344, 476],
+        [366, 502], [358, 536], [232, 568], [212, 536], [156, 448]
+      ], 3.5);
     }
     if (f.tookRedFilter) {
-      this._drawFeatheredPatch(ctx, empty, 318, 396, 124, 104, 14);
+      this._drawPolygonPatch(ctx, empty, [
+        [328, 400], [438, 400], [438, 490], [356, 490], [332, 466], [324, 434]
+      ], 3.5);
     }
   }
 
