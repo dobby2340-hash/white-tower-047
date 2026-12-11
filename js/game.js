@@ -2014,190 +2014,309 @@ function openCctvReplayModal() {
   say('监控录像里那个穿白大褂、戴着 A-09 工牌的人……就是我自己？！我是半年前潜入取证失手被抹去记忆的卧底！', '林默（震撼）', 'danger');
 }
 
-// ===== Context-Aware Hint System (Gated by Grade 3-4 Elementary Math Problem!) =====
+// ===== Smart Scene-Aware & Bottleneck-Only Hint System (Gated by Grade 3-4 Math!) =====
+// Always diagnoses what is blocking the player RIGHT NOW in their current room first,
+// then falls back to the single immediate unresolved bottleneck of the active Act (never regresses!).
 function getCurrentHintStage() {
   const f = state.flags;
+  const inv = state.inventory;
+  const sc = state.scene;
+  const has = (id) => inv.includes(id);
+  const hasSleepPowderDone = has('sleep_powder') || f.druggedCoffee || f.guardAsleep;
+  const xrayDone = f.xraySolved || f.labDoorUnlocked;
+
+  // ---------- 1. Current-Room Immediate Bottleneck ----------
+  if (sc === 'r01' || sc === 'r01_transom') {
+    if (!f.tookKey307) {
+      if (has('hook_pole')) {
+        return sc === 'r01_transom'
+          ? { key: 'h_r01_hook_key', text: '手持物品栏里的【带钩长杆】，直接点击画面里推车上的【黄铜钥匙】就能勾回来。' }
+          : { key: 'h_r01_open_transom', text: '【带钩长杆】已做好！点击门上方的【门上气窗】凑近，用长杆勾回外面推车上的钥匙。' };
+      }
+      if (has('bent_wire') && has('iv_tube')) {
+        return { key: 'h_r01_combine_pole', text: '在底部物品栏选中【细铁丝】点「组合」，再点【输液软管】，即可拼成【带钩长杆】。' };
+      }
+      if (has('metal_hanger')) {
+        return { key: 'h_r01_bend_hanger', text: '在底部物品栏选中【金属衣架】点「检视」，沿扭结处拧开掰直成【细铁丝】。' };
+      }
+      if (!f.tookHanger) {
+        return { key: 'h_r01_pillow', text: '先在 307 病房掀开病床上的【枕头】，下面藏着一只【金属衣架】。' };
+      }
+      if (!f.tookIvTube) {
+        return { key: 'h_r01_iv', text: '点击病床右侧的【输液架】，扯下垂着的【输液软管】用来接长铁丝。' };
+      }
+    }
+    if (!f.door307Unlocked) {
+      return { key: 'h_r01_door', text: '手持刚拿到的【307 钥匙】，点击右侧【307 钢门】开锁离开病房。' };
+    }
+    if (!f.tookWasher) {
+      return { key: 'h_r01_washer', text: '病床前排【床脚支架】的螺栓松了，点击拧下一块扁平【金属垫片】，后面拧螺丝会用到。' };
+    }
+  }
+
+  if (sc === 'r02' || sc === 'r02_locker') {
+    if (state.stealthActive) {
+      return { key: 'h_r02_hide_now', text: '护工脚步逼近！立刻点击走廊左侧【金属杂物柜】躲进去！' };
+    }
+    if (!f.hidSuccessfully) {
+      return f.bellTaped
+        ? { key: 'h_r02_hide_bell', text: '308 呼叫铃已拉响！快点走廊左侧【金属杂物柜】藏身，等护工路过进 308 再出来。' }
+        : { key: 'h_r02_go_308', text: '现在护工守在右侧护士站不能硬闯，先点击左侧【308 病房】想办法把他引走。' };
+    }
+    if (!f.stairDoorUnlocked) {
+      return { key: 'h_r02_go_nurse', text: '护工已被引去 308！立刻点击右侧无人值守的【3F 护士站】去解锁 2F 楼梯门。' };
+    }
+    if (!f.enteredAct2) {
+      return { key: 'h_r02_stair_go', text: '尽头【2F 安全楼梯门】已解锁亮绿灯，直接点击穿过即可进入第二幕！' };
+    }
+  }
+
+  if (sc === 'r03' || sc === 'r03_drawer') {
+    if (!f.tookTape || !f.tookStethoscope) {
+      return sc === 'r03_drawer'
+        ? { key: 'h_r03_loot_drawer', text: '点击抽屉里的【医用宽胶带】与【医用听诊器】全部拿走。' }
+        : { key: 'h_r03_open_drawer', text: '点击 308 病房右侧的【床头柜抽屉】打开查看，里面有胶带和听诊器。' };
+    }
+    if (!f.bellTaped) {
+      return { key: 'h_r03_tape_bell', text: '手持【医用宽胶带】，点击墙上的【紧急呼叫按钮】粘死长鸣，把护工引出护士站。' };
+    }
+    if (!f.hidSuccessfully) {
+      return { key: 'h_r03_exit_hide', text: '呼叫铃响了！立刻点左上角退出 308 返回走廊，并迅速躲进走廊左侧的【金属杂物柜】！' };
+    }
+    if (!f.ventOpened && has('metal_washer')) {
+      return { key: 'h_r03_vent', text: '手持【金属垫片】点击右上角【金属通风口】拧开螺丝，里面藏着【老式对讲机】。' };
+    }
+  }
+
+  if (sc === 'r04' || sc === 'r04_drawer') {
+    if (!f.pcUnlocked) {
+      return { key: 'h_r04_pc_pin', text: '先看左桌【手术排班板】（供体 047、整点 03:00），再点【主控电脑】输入密码：0473。' };
+    }
+    if (!f.stairDoorUnlocked) {
+      return { key: 'h_r04_pc_unlock', text: '点开【主控电脑】，切到【3F安防门禁】标签页，点击解除 2F 安全楼梯门电磁锁。' };
+    }
+    if (!f.tookKeycard || !f.tookXrayA) {
+      return sc === 'r04_drawer'
+        ? { key: 'h_r04_loot_drawer', text: '点击拿走抽屉里的【低级门禁卡】和【X光残片A】，二楼探索都要用到。' }
+        : { key: 'h_r04_open_drawer', text: '离开前打开右下角【办公抽屉】，拿走里面的【低级门禁卡】和【X光残片A】。' };
+    }
+  }
+
+  if (sc === 'r06' || sc === 'r06_cabinet') {
+    if (!f.wipedPrescription) {
+      if (has('alcohol_swab')) {
+        return { key: 'h_r06_wipe', text: '手持【酒精棉签】点击台面上【涂黑的处方单】，用手指在黑墨处来回擦拭即可显露密码。' };
+      }
+      if (has('alcohol_bottle') && has('cotton_swabs')) {
+        return { key: 'h_r06_make_swab', text: '在底部物品栏把【75%医用酒精】与【医用棉签】点「组合」，制成【酒精棉签】。' };
+      }
+      return { key: 'h_r06_take_alc', text: '先拿走台面左侧的【75%医用酒精】和【医用棉签】，组合后再去擦拭涂黑的交接单。' };
+    }
+    if (!f.pharmacyCabinetUnlocked) {
+      return { key: 'h_r06_cab_pin', text: '点击墙上【管制药柜】，输入擦拭显露出的 4 位密码：4926。' };
+    }
+    if (!f.tookPills || !f.tookUvSpray) {
+      return sc === 'r06_cabinet'
+        ? { key: 'h_r06_cab_loot', text: '点击拿走药柜里的【强效氯硝西泮】与【荧光显影喷雾】。' }
+        : { key: 'h_r06_cab_open', text: '点击已解锁的【管制药柜】查看内部，拿走安眠药与荧光喷雾。' };
+    }
+    if (!hasSleepPowderDone) {
+      return has('mortar_pestle')
+        ? { key: 'h_r06_grind', text: '在物品栏将【强效氯硝西泮】与【白瓷研钵】「组合」，研磨出【无味催眠药粉】。' }
+        : { key: 'h_r06_mortar', text: '点击拿走台面上的【白瓷研钵】，再与【强效氯硝西泮】组合研磨催眠药粉。' };
+    }
+    if (!f.tookEv2 && has('uv_spray')) {
+      return { key: 'h_r06_uv', text: '手持【荧光显影喷雾】点击右下角【空白出库单】，可显影并收入隐藏罪证 #2。' };
+    }
+  }
+
+  if (sc === 'r08' || sc === 'r08_archive') {
+    if (!f.tookXrayB) {
+      return sc === 'r08_archive'
+        ? { key: 'h_r08_loot_b', text: '点击取出抽屉里的右侧【X光残片B】。' }
+        : { key: 'h_r08_open_arch', text: '点击右下角【胶片归档柜】拉开抽屉，取出【X光残片B】。' };
+    }
+    if (!xrayDone) {
+      if (!state.power.b) {
+        return { key: 'h_r08_need_power', text: '墙上观片灯箱目前断电——先去 2F【配电设备间】关掉 A 路（监控），再接通 B 路（灯箱）。' };
+      }
+      if (!has('xray_a')) {
+        return { key: 'h_r08_need_a', text: '还缺左半张【X光残片A】，返回 3F 护士站打开右下角办公抽屉就能拿到。' };
+      }
+      return { key: 'h_r08_align', text: '点击亮起的【观片灯箱】，把【X光残片B】拖到与残片 A 锯齿边对齐，透光读出密码 7184。' };
+    }
+  }
+
+  if (sc === 'r09') {
+    if (f.wristbandSpoofed && !state.power.c) {
+      return { key: 'h_r09_power_c', text: '手环已覆写！点开配电箱：先关掉【B 路（40kW）】，再打开【C 路（60kW · B1 升降机）】！' };
+    }
+    if (!f.guardAsleep && (state.power.a || (!xrayDone && !state.power.b))) {
+      return { key: 'h_r09_power_ab', text: '点开 100kW 配电箱：先关闭【A 路（2F 监控 40kW）】，再开启【B 路（放射科灯箱 40kW）】。' };
+    }
+  }
+
+  if (sc === 'r07' || sc === 'r07_fridge_view') {
+    if (!f.tookBioBarcode) {
+      return sc === 'r07_fridge_view'
+        ? { key: 'h_r07_peel_barcode', text: '点击冷藏柜中层血样试管上的黄黑色【污染血样条码】将其撕下。' }
+        : { key: 'h_r07_open_fridge', text: '点击右侧【血样冷藏柜】拉开门，撕下中层的黄黑【污染血样条码】。' };
+    }
+    if (!f.sawLabTerminal) {
+      return { key: 'h_r07_check_term', text: '点击左侧【手环写入终端】，查看你的真实编号与改写手环所需条件。' };
+    }
+    if (!f.wristbandSpoofed) {
+      return has('admin_keycard')
+        ? { key: 'h_r07_spoof_now', text: '密钥卡与条码都齐了！点左侧【手环写入终端】，依次插卡、绑码并执行手环覆写！' }
+        : { key: 'h_r07_need_admin', text: '还差【管理员密钥卡】（在 2F 行政区沈院长办公室保险柜内），先回 2F 大厅前往前方行政通道。' };
+    }
+  }
+
+  if (sc === 'r10_hall' || sc === 'r10_lift_plate') {
+    if (!f.guardAsleep) {
+      if (!f.druggedCoffee) {
+        return has('sleep_powder')
+          ? { key: 'h_r10_drug_coffee', text: '手持【无味催眠药粉】，点击左侧茶几上的【热咖啡杯】悄悄下药。' }
+          : { key: 'h_r10_need_powder', text: '保安在屋内值守，需先去 2F 西药房配制【无味催眠药粉】再来给热咖啡下药。' };
+      }
+      return { key: 'h_r10_ring_bell', text: '咖啡已下药！点击左侧墙上的【黄铜呼叫铃】把保安引出来喝掉咖啡。' };
+    }
+    if (!f.tookHighKeycard) {
+      return { key: 'h_r10_enter_sec', text: '保安已昏睡！点击左侧半掩的【安保监控室】进去拿【高级安保门禁卡】。' };
+    }
+    if (!f.directorDoorUnlocked) {
+      return { key: 'h_r10_open_dir', text: '手持【高级安保门禁卡】，点击正前方红木双开门进入【沈院长办公室】。' };
+    }
+    if (f.wristbandSpoofed && state.power.c && !f.enteredAct4) {
+      return sc === 'r10_lift_plate'
+        ? { key: 'h_r10_scan_wrist', text: '点击下方发绿光的【手环感应区】刷腕放行，即可直坠 B1 第四幕！' }
+        : { key: 'h_r10_use_lift', text: 'C 路已通电且手环已伪造！点击右侧【B1 污物隔离升降机】靠近刷腕直通地下 B1！' };
+    }
+  }
+
+  if (sc === 'r10') {
+    if (!f.tookHighKeycard) {
+      return { key: 'h_r10_take_card', text: '点击控制台桌面拿走【高级安保门禁卡】（用来开沈院长办公室大门）。' };
+    }
+    if (!f.tookEv3) {
+      return { key: 'h_r10_take_usb', text: '别忘了拔走右下角主机背面的【加密监控U盘】（罪证 #3），也可点监控屏看半年前录像。' };
+    }
+  }
+
+  if (sc === 'r11' || sc === 'r11_safe' || sc === 'r11_painting_view' || sc === 'r11_desk_view') {
+    if (!f.safeUnlocked) {
+      return has('stethoscope')
+        ? { key: 'h_r11_safe_crack', text: '手持【医用听诊器】点击右上角【机械转盘保险柜】，滑动圆盘听清脆弹子声依次锁定：35 → 12 → 48。' }
+        : { key: 'h_r11_need_steth', text: '破译机械保险柜需要【医用听诊器】（在 3F 308 病房床头柜抽屉里）。' };
+    }
+    if (!f.tookAdminKeycard || !f.tookLinmoDossier || !f.tookRedFilter) {
+      return sc === 'r11_safe'
+        ? { key: 'h_r11_safe_loot', text: '点击拿走保险柜里的【管理员密钥卡】、【绝密档案·A-09】与【红色光学滤镜片】。' }
+        : { key: 'h_r11_safe_open', text: '点击已打开的【机械保险柜】，拿走里面的三件关键物品。' };
+    }
+    if (!f.tookEv4) {
+      return sc === 'r11_painting_view'
+        ? { key: 'h_r11_paint_filter', text: '点击左上角「罩上红色光学滤镜」（或手持红滤镜点画布），滤除红漆获取罪证 #4！' }
+        : { key: 'h_r11_paint_go', text: '点击左侧《白塔全景油画》靠近查看，用刚拿到的【红色光学滤镜片】破译罪证 #4。' };
+    }
+  }
+
+  if (sc === 'r12') {
+    if (!f.tookNitrogen || !f.tookCutters) {
+      return { key: 'h_r12_tools', text: '点击拿走左侧货架上的【便携液氮罐】与【重型断线钳】，再进前方手术室。' };
+    }
+    return { key: 'h_r12_go_r13', text: '工具拿齐了！点击正前方钢门进入【B1-VIP01 预备手术室】。' };
+  }
+
+  if (sc === 'r13' || sc === 'r13_cryo') {
+    if (!f.r13FilterMounted) {
+      return { key: 'h_r13_lamp', text: '千万别直接开隔离舱！手持【红色光学滤镜片】点击头顶【手术无影灯】，照出玻璃后的真面目并看清双色墙密码（85 / 29）。' };
+    }
+    if (!f.zhouAlarmTriggered) {
+      return { key: 'h_r13_alarm', text: '点击左墙【隔离舱控制台】，选择「锁死隔离舱并拉响高危逃逸警报」，把码头武装守卫引回来。' };
+    }
+    if (!f.tookEv5) {
+      return sc === 'r13_cryo'
+        ? { key: 'h_r13_chip', text: '点击转运箱里的【三年核心配型总账芯片】，收入最后一份核心罪证 #5！' }
+        : { key: 'h_r13_cryo_open', text: '点击右前景【低温器官转运箱】，取出最后一份隐藏罪证 #5【总账芯片】。' };
+    }
+    if (!f.padlockFrozen) {
+      return has('liquid_nitrogen')
+        ? { key: 'h_r13_freeze', text: '手持【便携液氮罐】点击右侧【应急侧门】，把粗铁链挂锁极速冻脆。' }
+        : { key: 'h_r13_need_n2', text: '退回 B1 污物通道，拿走左架上的【便携液氮罐】和【重型断线钳】来破开侧门铁锁。' };
+    }
+    if (!f.sideDoorUnlocked) {
+      return has('bolt_cutters')
+        ? { key: 'h_r13_cut', text: '挂锁已冻脆！手持【重型断线钳】点击右侧【应急侧门】一举剪断铁链！' }
+        : { key: 'h_r13_need_cut', text: '退回 B1 污物通道拿走【重型断线钳】，剪断已冻脆的应急侧门铁锁。' };
+    }
+    return { key: 'h_r13_go_r14', text: '应急侧门已开！点击右侧通道直奔【B1 地下货运码头】！' };
+  }
+
+  if (sc === 'r14') {
+    if (state.evidences.length >= 5 && !f.evidenceUploaded) {
+      return { key: 'h_r14_upload', text: '已集齐全部 5 份罪证！先点击左侧【紧急加密卫星通信站】上传铁证，再开门即可解锁真结局！' };
+    }
+    if (!f.dockGateUnlocked) {
+      return { key: 'h_r14_pin', text: '点击总门右侧【密码锁】，输入手术室蓝光（85）与红光（29）拼出的密码：8529。' };
+    }
+    return { key: 'h_r14_escape', text: '货运总门已升起！点击漫天风雪的【B1 货运逃生总门】冲出白塔迎接结局！' };
+  }
+
+  // ---------- 2. Global Active-Act Next Bottleneck Fallback (Hub rooms or current room cleared) ----------
   if (!f.door307Unlocked) {
-    return {
-      key: 'stage_307',
-      text: '在 307 病房掀开枕头拿【金属衣架】，点「检视」拧开掰直成【细铁丝】；从输液架扯下【输液软管】，用「组合」拼成【带钩长杆】，再透过门上气窗勾回推车上的黄铜钥匙即可开门。'
-    };
-  }
-  if (!f.tookWasher) {
-    return {
-      key: 'stage_washer',
-      text: '307 病床前排床脚的螺栓有些松动，可以拧下一块坚硬扁平的【金属垫片】，它能用来拧开 308 病房通风口的螺丝，也能撬开松动墙砖。'
-    };
-  }
-  if (!f.tookRadio) {
-    return {
-      key: 'stage_vent',
-      text: '去 308 空病房，手持【金属垫片】点击右上角的金属通风口拧开螺丝，里面藏着【老式对讲机】。'
-    };
-  }
-  if (!f.bellTaped) {
-    return {
-      key: 'stage_bell',
-      text: '打开 308 的床头柜抽屉拿走【医用宽胶带】，手持胶带点击墙上的【紧急呼叫按钮】将其粘死长鸣，把护工从护士站引走。'
-    };
-  }
-  if (!f.hidSuccessfully) {
-    return {
-      key: 'stage_hide',
-      text: '呼叫铃已经拉响！立刻退出 308 病房，在护工走过来前点击走廊左侧的【金属杂物柜】藏身，等他进入 308 再出来。'
-    };
-  }
-  if (!f.pcUnlocked) {
-    return {
-      key: 'stage_pc',
-      text: '潜入无人的 3F 护士站，先看一眼左桌的【VIP手术排班表】（供体 047、整点 03:00），再根据电脑便利贴提示输入 4 位密码：0473。'
-    };
+    return { key: 'g_307', text: '当前目标：在 307 病房拼出【带钩长杆】，透过门上气窗勾回黄铜钥匙开门。' };
   }
   if (!f.stairDoorUnlocked) {
-    return {
-      key: 'stage_unlock',
-      text: '解锁护士站电脑后，切到【3F安防门禁】标签页解除 2F 安全楼梯门电磁锁；别忘了打开右侧办公抽屉拿走【低级门禁卡】和【X光残片A】。'
-    };
+    return !f.hidSuccessfully
+      ? { key: 'g_308_lure', text: '当前目标：去 308 拿胶带粘死呼叫铃，立刻回走廊躲进【金属杂物柜】引开护工。' }
+      : { key: 'g_r04_pc', text: '当前目标：去右侧【3F 护士站】用密码 0473 解锁电脑，解除 2F 楼梯门电磁锁。' };
   }
   if (!f.enteredAct2) {
-    return {
-      key: 'stage_to_2f',
-      text: '2F 楼梯门已解锁！返回 3F 东走廊穿过尽头绿灯门即可进入第二幕 2F 诊疗化验区。'
-    };
+    return { key: 'g_to_2f', text: '当前目标：返回 3F 东走廊，穿过尽头亮绿灯的【2F 安全楼梯门】进入二楼。' };
   }
-  // ===== Act 2 Hint Stages =====
   if (!f.powerDoorUnlocked) {
-    return {
-      key: 'stage_2f_powerdoor',
-      text: '手持 3F 护士站抽屉拿到的【低级门禁卡】，点击 2F 大厅左侧中段的配电间铁门刷卡进入。（若忘拿可先点下方返回 3F 护士站拿取）'
-    };
+    return has('low_keycard')
+      ? { key: 'g_2f_pdoor', text: '当前目标：在 2F 大厅手持【低级门禁卡】，刷开左侧中段的【配电设备间】铁门。' }
+      : { key: 'g_2f_need_lowcard', text: '当前目标：先上 3F 护士站打开右侧办公抽屉拿【低级门禁卡】，再来 2F 刷开配电间。' };
   }
-  if (state.power.a || !state.power.b) {
-    return {
-      key: 'stage_2f_breaker',
-      text: '在 2F 配电设备间打开 100kW 配电箱：先关闭【A 路（2F走廊监控 40kW）】，再开启【B 路（放射科灯箱与化验室 40kW）】，这样既断掉了监控又给放射科灯箱通了电。'
-    };
+  if (!f.guardAsleep && state.power.a) {
+    return { key: 'g_2f_off_a', text: '当前目标：进 2F【配电设备间】关掉 A 路（2F 监控），再开启 B 路（放射科灯箱）。' };
   }
-  if (!f.wipedPrescription) {
-    return {
-      key: 'stage_2f_alcohol',
-      text: '去 2F 西药房拿走【75%医用酒精】和【医用棉签】，在物品栏组合制成【酒精棉签】，再手持它点击台面上【涂黑的处方单】擦拭黑墨，即可显露出药柜密码 4926。'
-    };
-  }
-  if (!state.inventory.includes('sleep_powder')) {
-    return {
-      key: 'stage_2f_powder',
-      text: '在 2F 西药房用密码 4926 打开墙上管制药柜，拿走【强效氯硝西泮】与【荧光显影喷雾】；把【强效氯硝西泮】与台面上的【瓷研钵】组合研磨，即可制得【无味催眠药粉】！（顺便用荧光喷雾喷空白出库单拿罪证 #2）'
-    };
-  }
-  if (!f.xraySolved) {
-    return {
-      key: 'stage_2f_xray',
-      text: '去 2F 放射科打开右下角胶片归档抽屉拿走【X光残片B】，再点击通电亮起的墙面【观片灯箱】，把残片 B 拖拽对齐残片 A 的撕裂边缘，即可读出化验室密码 7184。'
-    };
+  if (!xrayDone) {
+    return { key: 'g_2f_xray', text: '当前目标：去 2F【放射科】拿【X光残片B】，在通电灯箱上与残片 A 对齐读出化验室密码 7184。' };
   }
   if (!f.labDoorUnlocked || !f.sawLabTerminal || !f.tookBioBarcode) {
-    return {
-      key: 'stage_2f_lab',
-      text: '回到 2F 大厅，在右侧【检验化验室】门锁输入密码 7184 进入；查看左侧手环写入终端的惊人线索，并拉开右侧血样冷藏柜撕下【污染血样条码】。'
-    };
+    return { key: 'g_2f_lab', text: '当前目标：在 2F 大厅右侧用密码 7184 打开【检验化验室】，查看手环终端并从冷藏柜撕下【污染血样条码】。' };
+  }
+  if (!hasSleepPowderDone) {
+    return { key: 'g_2f_powder', text: '当前目标：去 2F【西药房】用酒精棉签擦出密码 4926 开药柜，将氯硝西泮用研钵磨成【无味催眠药粉】。' };
   }
   if (!f.enteredAct3) {
-    return {
-      key: 'stage_2f_end',
-      text: '万事俱备！2F 监控已断电、催眠药粉与化验室条码全部到手——回到 2F 候诊大厅点击正前方的【行政与安保区通道】即可潜入第三幕！'
-    };
-  }
-  // ===== Act 3 Hint Stages =====
-  if (!f.druggedCoffee) {
-    return {
-      key: 'stage_3_coffee',
-      text: '在 2F 行政安保走廊，手持之前研磨好的【无味催眠药粉】，点击左侧茶几上的【热咖啡杯】悄悄下药。'
-    };
+    return { key: 'g_to_act3', text: '当前目标：回到 2F 候诊大厅，点击正前方【行政与安保区通道】潜入第三幕！' };
   }
   if (!f.guardAsleep) {
-    return {
-      key: 'stage_3_bell',
-      text: '热咖啡已经下好药了！点击左侧墙上的【黄铜呼叫铃】引出监控室保安，等他端走咖啡喝下昏睡后，监控室门就会半掩开启。'
-    };
-  }
-  if (!f.tookHighKeycard) {
-    return {
-      key: 'stage_3_security',
-      text: '溜进左侧半掩的【安保监控室】，从控制台桌面拿走【高级安保门禁卡】；别忘了查看监控屏幕（揭开半年前身份真相）并拔走右下角主机背面的【加密监控U盘】（罪证 #3）！'
-    };
+    return { key: 'g_3_guard', text: '当前目标：在 2F 行政走廊把【无味催眠药粉】倒入热咖啡，再按响黄铜呼叫铃放倒保安。' };
   }
   if (!f.directorDoorUnlocked) {
-    return {
-      key: 'stage_3_director_door',
-      text: '回到行政安保走廊，手持【高级安保门禁卡】点击正前方红木双开门，进入【沈院长办公室】。'
-    };
+    return { key: 'g_3_dir', text: '当前目标：进【安保监控室】拿【高级安保门禁卡】，刷开走廊正前方的【沈院长办公室】。' };
   }
-  if (!f.safeUnlocked) {
-    return {
-      key: 'stage_3_safe',
-      text: '在沈院长办公室，手持第一幕 308 抽屉拿到的【医用听诊器】点击右上角【机械转盘保险柜】；缓慢转动拨盘听辨清脆弹子声，依次锁定三个刻度：35 → 12 → 48。'
-    };
-  }
-  if (!f.tookAdminKeycard || !f.tookLinmoDossier || !f.tookRedFilter) {
-    return {
-      key: 'stage_3_safe_loot',
-      text: '点击打开的【机械保险柜】，依次拿走里面的【管理员密钥卡】、【绝密档案·A-09】与【红色光学滤镜片】；再把红光滤镜罩向左侧《白塔全景油画》即可获取罪证 #4！'
-    };
+  if (!f.tookAdminKeycard || !f.tookRedFilter) {
+    return { key: 'g_3_safe', text: '当前目标：在【沈院长办公室】用听诊器转开保险柜（35 → 12 → 48），拿走管理员密钥卡与红色滤镜片。' };
   }
   if (!f.wristbandSpoofed) {
-    return {
-      key: 'stage_3_spoof',
-      text: '返回 2F 候诊大厅再进入右侧【2F 检验化验室】，点击左侧【手环写入终端】：依次插入【管理员密钥卡】并绑定【污染血样条码】，执行覆写将手环伪造为「烈性污染报废」！'
-    };
+    return { key: 'g_3_spoof', text: '当前目标：回 2F【检验化验室】操作【手环写入终端】，插入管理员密钥卡并绑定污染条码伪造手环！' };
   }
   if (!state.power.c) {
-    return {
-      key: 'stage_3_power_c',
-      text: '手环已伪造成功！现在去【2F 配电设备间】打开 100kW 配电箱：关闭【B 路（40kW）】，然后开启【C 路（B1 污物隔离升降机 60kW）】！'
-    };
+    return { key: 'g_3_pow_c', text: '当前目标：去 2F【配电设备间】关掉 B 路，开启【C 路（60kW · B1 污物升降机）】！' };
   }
   if (!f.enteredAct4) {
-    return {
-      key: 'stage_3_lift',
-      text: 'C 路已通电且手环已伪造为高危污染报废！立刻回到【2F 行政安保走廊】，点击右侧【B1 污物隔离升降机】靠近刷腕，直通地下 B1 第四幕！'
-    };
-  }
-  // ===== Act 4 Hint Stages =====
-  if (!f.tookNitrogen || !f.tookCutters) {
-    return {
-      key: 'stage_4_tunnel',
-      text: '在 B1 污物转运通道，先拿走左侧货架上的【便携液氮罐】和【重型断线钳】，然后推开正前方的钢门进入【B1-VIP01 预备手术室】。'
-    };
-  }
-  if (!f.r13FilterMounted) {
-    return {
-      key: 'stage_4_lamp',
-      text: '千万别急着打开隔离舱！手持【红色光学滤镜片】点击手术室头顶的【手术无影灯】，红光会穿透单向玻璃照出里面“019号”的真面目，并显影出货运总门密码后半段【29】（与蓝光左墙【85】拼成 8529）！'
-    };
-  }
-  if (!f.zhouAlarmTriggered) {
-    return {
-      key: 'stage_4_chamber',
-      text: '已经看穿隔离舱里是血衣外科主任周明远！点击左墙【隔离舱控制台】，选择【锁死隔离舱并拉响高危逃逸警报】，把外面货运码头的两名武装守卫引回来。'
-    };
+    return { key: 'g_3_lift', text: '当前目标：回 2F【行政安保走廊】，点击右侧【B1 污物隔离升降机】刷腕直通地下 B1！' };
   }
   if (!f.sideDoorUnlocked) {
-    return {
-      key: 'stage_4_sidedoor',
-      text: '别忘了打开右前景的【低温器官转运箱】拿走最后一份罪证 #5【总账芯片】！然后手持【便携液氮罐】喷冻右侧应急侧门粗铁锁，再用【重型断线钳】将其一举剪碎！'
-    };
+    return { key: 'g_4_r13', text: '当前目标：在 B1 预备手术室先用红滤镜照无影灯、反锁周明远拉警报，再用液氮+断线钳破开右侧应急侧门。' };
   }
-  if (!f.dockGateUnlocked) {
-    return {
-      key: 'stage_4_dock_gate',
-      text: '进入【B1 地下货运码头】！若已集齐全部 5 份罪证，先点击左侧【紧急加密卫星通信站】上传铁证；然后在总门右侧密码锁输入手术室双色光拼出的密码【8529】开启卷帘总门！'
-    };
-  }
-  return {
-    key: 'stage_4_finale',
-    text: '货运总门已轰隆升起！确认左侧卫星通信站已上传全部 5 份罪证后，点击漫天风雪的【B1 货运逃生总门】即可触发真结局《白塔倾覆》！'
-  };
+  return { key: 'g_4_r14', text: '当前目标：在 B1 地下货运码头上传 5 份罪证，用密码 8529 开启卷帘总门冲出白塔！' };
 }
 
 function triggerMathHintGate() {
