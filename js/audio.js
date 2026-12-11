@@ -7,10 +7,17 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.sfxGain = null;
-    this.bgmAudio = null;
-    this.bgmTargetVol = 0.44;
-    this.bgmFadeId = null;
+    this.bgmGain = null;
+    this.bgmRawBuffer = null;
+    this.bgmAudioBuffer = null;
+    this.bgmSource = null;
+    this.bgmFetchPromise = null;
+    this.bgmPlaying = false;
+    this.bgmDucked = false;
+    this.bgmAudioFallback = null;
+    this.bgmTargetVol = 0.62;
     this.enabled = true;
+    this._unlockBound = false;
   }
 
   init() {
@@ -23,9 +30,14 @@ class SoundEngine {
         comp.ratio.value = 4;
 
         this.sfxGain = this.ctx.createGain();
-        this.sfxGain.gain.value = this.enabled ? 0.68 : 0.0;
+        this.sfxGain.gain.value = this.enabled ? 0.72 : 0.0;
         this.sfxGain.connect(comp);
         comp.connect(this.ctx.destination);
+
+        // Dedicated Web Audio BGM gain node (works 100% on iOS Safari, WeChat & Android!)
+        this.bgmGain = this.ctx.createGain();
+        this.bgmGain.gain.value = 0.0001;
+        this.bgmGain.connect(this.ctx.destination);
       }
     }
 
@@ -33,57 +45,172 @@ class SoundEngine {
       this.ctx.resume().catch(() => {});
     }
 
-    if (!this.bgmAudio) {
-      this.bgmAudio = new Audio('assets/audio/bgm_ward.mp3');
-      this.bgmAudio.loop = true;
-      this.bgmAudio.preload = 'auto';
-      this.bgmAudio.volume = 0;
+    // Classic iOS Safari / WeChat WKWebView synchronous unlock pulse inside user gesture
+    if (this.ctx) {
+      try {
+        const silent = this.ctx.createBuffer(1, 1, 22050);
+        const s = this.ctx.createBufferSource();
+        s.buffer = silent;
+        s.connect(this.ctx.destination);
+        s.start(0);
+      } catch (_) {}
     }
 
-    if (this.enabled) {
-      this.playBgm();
-    }
+    this._bindGlobalUnlock();
+    this.preloadBgm();
   }
 
-  playBgm() {
-    if (!this.bgmAudio) return;
-    this.bgmAudio.play().then(() => {
-      this._fadeBgmTo(this.bgmTargetVol, 1800);
+  _bindGlobalUnlock() {
+    if (this._unlockBound) return;
+    this._unlockBound = true;
+    const unlock = () => {
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().then(() => {
+          if (this.enabled && !this.bgmPlaying) this.playBgm();
+        }).catch(() => {});
+      } else if (this.enabled && !this.bgmPlaying && (this.bgmAudioBuffer || this.bgmRawBuffer)) {
+        this.playBgm();
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('touchstart', unlock, { passive: true });
+    window.addEventListener('click', unlock, { passive: true });
+  }
+
+  // Fetch & cache BGM MP3 ArrayBuffer during preloader so mobile playback starts with 0ms stall
+  preloadBgm() {
+    if (this.bgmAudioBuffer || this.bgmRawBuffer) {
+      return Promise.resolve(true);
+    }
+    if (this.bgmFetchPromise) return this.bgmFetchPromise;
+
+    this.bgmFetchPromise = fetch('assets/audio/bgm_ward.mp3')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((arrBuf) => {
+        this.bgmRawBuffer = arrBuf;
+        return this._decodeBgmIfReady();
+      })
+      .then(() => true)
+      .catch(() => false);
+
+    return this.bgmFetchPromise;
+  }
+
+  _decodeBgmIfReady() {
+    if (this.bgmAudioBuffer) return Promise.resolve(this.bgmAudioBuffer);
+    if (!this.ctx || !this.bgmRawBuffer) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const copy = this.bgmRawBuffer.slice(0);
+      try {
+        const maybePromise = this.ctx.decodeAudioData(
+          copy,
+          (decoded) => {
+            this.bgmAudioBuffer = decoded;
+            resolve(decoded);
+          },
+          () => resolve(null)
+        );
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise.then((decoded) => {
+            if (decoded) this.bgmAudioBuffer = decoded;
+            resolve(decoded || this.bgmAudioBuffer);
+          }).catch(() => resolve(null));
+        }
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async playBgm() {
+    if (!this.enabled) return;
+    if (!this.ctx) this.init();
+
+    if (this.ctx && this.ctx.state === 'suspended') {
+      try {
+        await this.ctx.resume();
+      } catch (_) {}
+    }
+
+    // Primary path: Web Audio AudioBufferSourceNode (gapless loop + true gain fade on iOS/WeChat!)
+    if (this.ctx && this.bgmGain) {
+      if (!this.bgmAudioBuffer) {
+        await this.preloadBgm();
+        await this._decodeBgmIfReady();
+      }
+      if (this.bgmAudioBuffer && this.enabled) {
+        if (!this.bgmPlaying) {
+          try {
+            if (this.bgmSource) {
+              try { this.bgmSource.stop(); } catch (_) {}
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = this.bgmAudioBuffer;
+            src.loop = true;
+            src.connect(this.bgmGain);
+            const now = this.ctx.currentTime;
+            const target = this.bgmDucked ? 0.12 : this.bgmTargetVol;
+            this.bgmGain.gain.cancelScheduledValues(now);
+            this.bgmGain.gain.setValueAtTime(0.001, now);
+            this.bgmGain.gain.setTargetAtTime(target, now, 0.45);
+            src.start(0);
+            this.bgmSource = src;
+            this.bgmPlaying = true;
+            return;
+          } catch (_) {}
+        } else {
+          const now = this.ctx.currentTime;
+          const target = this.bgmDucked ? 0.12 : this.bgmTargetVol;
+          this.bgmGain.gain.cancelScheduledValues(now);
+          this.bgmGain.gain.setTargetAtTime(target, now, 0.25);
+          return;
+        }
+      }
+    }
+
+    // Fallback path: HTMLAudioElement (never start at volume=0 on iOS!)
+    if (!this.bgmAudioFallback) {
+      this.bgmAudioFallback = new Audio('assets/audio/bgm_ward.mp3');
+      this.bgmAudioFallback.loop = true;
+      this.bgmAudioFallback.preload = 'auto';
+      this.bgmAudioFallback.volume = this.bgmTargetVol;
+    }
+    this.bgmAudioFallback.play().then(() => {
+      this.bgmPlaying = true;
     }).catch(() => {});
   }
 
   setEnabled(flag) {
     this.enabled = flag;
-    if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime(flag ? 0.68 : 0.0, this.ctx.currentTime, 0.12);
+    if (this.ctx && this.sfxGain) {
+      const now = this.ctx.currentTime;
+      this.sfxGain.gain.cancelScheduledValues(now);
+      this.sfxGain.gain.setTargetAtTime(flag ? 0.72 : 0.0, now, 0.08);
     }
-    if (!this.bgmAudio) return;
-    if (flag) {
-      this.playBgm();
-    } else {
-      this._fadeBgmTo(0, 350, () => {
-        if (!this.enabled && this.bgmAudio) this.bgmAudio.pause();
-      });
-    }
-  }
-
-  _fadeBgmTo(target, durationMs, onDone) {
-    if (this.bgmFadeId) cancelAnimationFrame(this.bgmFadeId);
-    if (!this.bgmAudio) return;
-    const startVol = this.bgmAudio.volume;
-    const startT = performance.now();
-    const step = (now) => {
-      if (!this.bgmAudio) return;
-      const t = Math.min(1, (now - startT) / Math.max(1, durationMs));
-      this.bgmAudio.volume = Math.max(0, Math.min(1, startVol + (target - startVol) * t));
-      if (t < 1) {
-        this.bgmFadeId = requestAnimationFrame(step);
+    if (this.ctx && this.bgmGain) {
+      const now = this.ctx.currentTime;
+      this.bgmGain.gain.cancelScheduledValues(now);
+      if (flag) {
+        if (!this.bgmPlaying) {
+          this.playBgm();
+        } else {
+          const target = this.bgmDucked ? 0.12 : this.bgmTargetVol;
+          this.bgmGain.gain.setTargetAtTime(target, now, 0.2);
+        }
       } else {
-        this.bgmFadeId = null;
-        if (onDone) onDone();
+        this.bgmGain.gain.setTargetAtTime(0.0001, now, 0.12);
       }
-    };
-    this.bgmFadeId = requestAnimationFrame(step);
+    }
+    if (this.bgmAudioFallback) {
+      if (flag) {
+        this.bgmAudioFallback.play().catch(() => {});
+      } else {
+        this.bgmAudioFallback.pause();
+      }
+    }
   }
 
   _canPlaySfx() {
@@ -502,8 +629,16 @@ class SoundEngine {
 
   // Duck BGM volume cleanly when playing AI CCTV video footage
   duckBgm(ducked) {
-    if (!this.bgmAudio || !this.enabled) return;
-    this._fadeBgmTo(ducked ? 0.08 : this.bgmTargetVol, 280);
+    this.bgmDucked = Boolean(ducked);
+    if (!this.enabled) return;
+    if (this.ctx && this.bgmGain) {
+      const now = this.ctx.currentTime;
+      this.bgmGain.gain.cancelScheduledValues(now);
+      this.bgmGain.gain.setTargetAtTime(this.bgmDucked ? 0.12 : this.bgmTargetVol, now, 0.16);
+    }
+    if (this.bgmAudioFallback) {
+      this.bgmAudioFallback.volume = this.bgmDucked ? 0.12 : this.bgmTargetVol;
+    }
   }
 
   // Biohazard containment alarm klaxon

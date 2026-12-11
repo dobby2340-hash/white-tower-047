@@ -152,6 +152,10 @@ let pcActiveTab = 'archive';
 
 // ===== DOM Elements =====
 const elTitleScreen = document.getElementById('title-screen');
+const elLoadingScreen = document.getElementById('loading-screen');
+const elLoadTitle = document.getElementById('load-title');
+const elLoadBarFill = document.getElementById('load-bar-fill');
+const elLoadStatus = document.getElementById('load-status');
 const elGameShell = document.getElementById('game-shell');
 const elEndScreen = document.getElementById('end-screen');
 const elSceneCanvas = document.getElementById('scene-canvas');
@@ -2202,25 +2206,78 @@ function triggerBadEndingCaught() {
   elEndScreen.classList.remove('hidden');
 }
 
+const ACT_LABELS = {
+  act1: '第一幕 · 3F 隔离病房',
+  act2: '第二幕 · 2F 诊疗化验区',
+  act3: '第三幕 · 2F 行政安保区',
+  act4: '第四幕 · B1 手术终章'
+};
+
+const NEXT_ACT_MAP = {
+  act1: 'act2',
+  act2: 'act3',
+  act3: 'act4',
+  act4: null
+};
+
+async function runWithActPreload(actKey, { includeBgm = true, forceShow = false } = {}, onReady) {
+  const needShow = forceShow || !renderer.isActLoaded(actKey) || (includeBgm && !sound.bgmAudioBuffer);
+  if (needShow && elLoadingScreen) {
+    elTitleScreen.classList.add('hidden');
+    elEndScreen.classList.add('hidden');
+    elLoadingScreen.classList.remove('hidden');
+    elLoadTitle.textContent = ACT_LABELS[actKey] || '现场档案调取中';
+    elLoadBarFill.style.width = '4%';
+    elLoadStatus.textContent = '正在下载高清场景与配乐 · 0%';
+
+    const extraTasks = includeBgm ? [() => sound.preloadBgm()] : [];
+    await renderer.preloadActAssets(actKey, {
+      extraTasks,
+      onProgress: (done, total) => {
+        const pct = total > 0 ? Math.round((done / total) * 100) : 100;
+        elLoadBarFill.style.width = `${Math.max(4, pct)}%`;
+        elLoadStatus.textContent = `已加载档案 ${done} / ${total}（${pct}%）`;
+      }
+    });
+
+    elLoadBarFill.style.width = '100%';
+    elLoadStatus.textContent = '全部档案就绪 · 100%';
+    await new Promise((r) => setTimeout(r, 180));
+    elLoadingScreen.classList.add('hidden');
+  }
+
+  if (includeBgm) {
+    sound.playBgm();
+  }
+  onReady();
+
+  const nextAct = NEXT_ACT_MAP[actKey];
+  if (nextAct) {
+    renderer.prefetchActInBackground(nextAct);
+  }
+}
+
 function enterAct2FromStairs() {
   stopStealthCountdown();
   stopCallBellLoop();
   sound.playDoorOpen();
   const firstTime = !state.flags.enteredAct2;
   state.flags.enteredAct2 = true;
-  gotoScene('r05');
-  if (firstTime) {
-    setTimeout(() => {
-      sound.playRadioSquelch();
-      say(
-        '“滋滋……干得好，你下到二楼了！前面就是 2F 候诊大厅：左边通往西药房和配电间，右边是放射科和化验室。小心头顶的监控，千万别硬闯正前方的行政闸机……”',
-        '019号（对讲机）',
-        'radio'
-      );
-    }, 350);
-  } else {
-    say('你回到了 2F 候诊与电梯厅。');
-  }
+  runWithActPreload('act2', { includeBgm: false, forceShow: false }, () => {
+    gotoScene('r05');
+    if (firstTime) {
+      setTimeout(() => {
+        sound.playRadioSquelch();
+        say(
+          '“滋滋……干得好，你下到二楼了！前面就是 2F 候诊大厅：左边通往西药房和配电间，右边是放射科和化验室。小心头顶的监控，千万别硬闯正前方的行政闸机……”',
+          '019号（对讲机）',
+          'radio'
+        );
+      }, 350);
+    } else {
+      say('你回到了 2F 候诊与电梯厅。');
+    }
+  });
 }
 
 function triggerAct2Complete() {
@@ -2278,19 +2335,21 @@ function enterAct3FromGate() {
   sound.playDoorOpen();
   const firstTime = !state.flags.enteredAct3;
   state.flags.enteredAct3 = true;
-  gotoScene('r10_hall');
-  if (firstTime) {
-    setTimeout(() => {
-      sound.playRadioSquelch();
-      say(
-        '“滋滋……干得漂亮！左面是安保监控室，正前方是沈院长办公室，右边就是 B1 污物升降机。先想办法放倒保安！”',
-        '019号（对讲机）',
-        'radio'
-      );
-    }, 320);
-  } else {
-    say('你回到了寂静阴森的 2F 行政安保走廊。');
-  }
+  runWithActPreload('act3', { includeBgm: false, forceShow: false }, () => {
+    gotoScene('r10_hall');
+    if (firstTime) {
+      setTimeout(() => {
+        sound.playRadioSquelch();
+        say(
+          '“滋滋……干得漂亮！左面是安保监控室，正前方是沈院长办公室，右边就是 B1 污物升降机。先想办法放倒保安！”',
+          '019号（对讲机）',
+          'radio'
+        );
+      }, 320);
+    } else {
+      say('你回到了寂静阴森的 2F 行政安保走廊。');
+    }
+  });
 }
 
 function triggerAct3Complete() {
@@ -2355,18 +2414,20 @@ function enterAct4FromLift() {
   sound.playBiohazardAlarm();
   const firstTime = !state.flags.enteredAct4;
   state.flags.enteredAct4 = true;
-  gotoScene('r12');
-  if (firstTime) {
-    setTimeout(() => {
-      say(
-        '“警告！烈性传染病原体报废体，全员避让！”警报掩护下你顺利直坠 B1 污物通道！寒气扑面——左架上有冰霜钢瓶与工具，前方就是 VIP 预备手术室。',
-        '林默（终章 · B1）',
-        'radio'
-      );
-    }, 320);
-  } else {
-    say('你乘污物隔离升降机回到寒冷刺骨的 B1 污物转运通道。');
-  }
+  runWithActPreload('act4', { includeBgm: false, forceShow: false }, () => {
+    gotoScene('r12');
+    if (firstTime) {
+      setTimeout(() => {
+        say(
+          '“警告！烈性传染病原体报废体，全员避让！”警报掩护下你顺利直坠 B1 污物通道！寒气扑面——左架上有冰霜钢瓶与工具，前方就是 VIP 预备手术室。',
+          '林默（终章 · B1）',
+          'radio'
+        );
+      }, 320);
+    } else {
+      say('你乘污物隔离升降机回到寒冷刺骨的 B1 污物转运通道。');
+    }
+  });
 }
 
 function triggerBadEndingZhou() {
@@ -2658,20 +2719,22 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
     cancelAnimationFrame(titleAnimId);
     titleAnimId = null;
   }
-  elTitleScreen.classList.add('hidden');
-  elGameShell.classList.remove('hidden');
-  startRenderLoop();
-  renderAll();
-  say('头好痛……我为什么会躺在 307 隔离病房里？手腕上这枚冷绿光手环怎么也扯不下来……先检查一下病房四周吧。');
+  runWithActPreload('act1', { includeBgm: true, forceShow: true }, () => {
+    elTitleScreen.classList.add('hidden');
+    elGameShell.classList.remove('hidden');
+    startRenderLoop();
+    renderAll();
+    say('头好痛……我为什么会躺在 307 隔离病房里？手腕上这枚冷绿光手环怎么也扯不下来……先检查一下病房四周吧。');
 
-  // Subtle ambient ECG beep while in 307
-  if (!ecgIntervalId) {
-    ecgIntervalId = setInterval(() => {
-      if (state.scene === 'r01' && !elGameShell.classList.contains('hidden')) {
-        sound.playEcgBeep();
-      }
-    }, 3400);
-  }
+    // Subtle ambient ECG beep while in 307
+    if (!ecgIntervalId) {
+      ecgIntervalId = setInterval(() => {
+        if (state.scene === 'r01' && !elGameShell.classList.contains('hidden')) {
+          sound.playEcgBeep();
+        }
+      }, 3400);
+    }
+  });
 });
 
 document.getElementById('btn-start-act2').addEventListener('click', () => {
@@ -2681,7 +2744,7 @@ document.getElementById('btn-start-act2').addEventListener('click', () => {
     cancelAnimationFrame(titleAnimId);
     titleAnimId = null;
   }
-  startDirectAct2();
+  runWithActPreload('act2', { includeBgm: true, forceShow: true }, () => startDirectAct2());
 });
 
 document.getElementById('btn-start-act3').addEventListener('click', () => {
@@ -2691,7 +2754,7 @@ document.getElementById('btn-start-act3').addEventListener('click', () => {
     cancelAnimationFrame(titleAnimId);
     titleAnimId = null;
   }
-  startDirectAct3();
+  runWithActPreload('act3', { includeBgm: true, forceShow: true }, () => startDirectAct3());
 });
 
 document.getElementById('btn-start-act4').addEventListener('click', () => {
@@ -2701,7 +2764,7 @@ document.getElementById('btn-start-act4').addEventListener('click', () => {
     cancelAnimationFrame(titleAnimId);
     titleAnimId = null;
   }
-  startDirectAct4();
+  runWithActPreload('act4', { includeBgm: true, forceShow: true }, () => startDirectAct4());
 });
 
 elBtnInspect.addEventListener('click', () => {

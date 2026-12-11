@@ -73,6 +73,30 @@ const DUST = Array.from({ length: 30 }, (_, i) => ({
   phase: i * 0.9
 }));
 
+// Act asset manifests for full-act preloading (smooth 0ms room switching!)
+export const ACT_ASSETS = {
+  act1: [
+    'r01', 'r01_after', 'r01_transom', 'r01_transom_after',
+    'r02', 'r02_locker', 'r03', 'r03_after', 'r03_drawer', 'r03_drawer_empty',
+    'r04', 'r04_after', 'r04_drawer', 'r04_drawer_empty'
+  ],
+  act2: [
+    'r05', 'r06', 'r06_after', 'r06_cabinet', 'r06_cabinet_empty',
+    'r08', 'r08_after', 'r08_archive', 'r08_archive_empty',
+    'r09', 'r07', 'r07_after'
+  ],
+  act3: [
+    'r10_hall', 'r10_hall_after', 'r10_hall_guard_grab', 'r10_hall_guard_drink', 'r10_hall_guard_collapse',
+    'r10_lift_plate', 'r10', 'r10_after',
+    'r11', 'r11_after', 'r11_safe', 'r11_safe_empty',
+    'r11_painting_view', 'r11_painting_red', 'r11_desk_view'
+  ],
+  act4: [
+    'r12', 'r12_after', 'r13', 'r13_red', 'r13_unlocked',
+    'r13_cryo', 'r13_cryo_empty', 'r14', 'r14_open'
+  ]
+};
+
 // Priority prefetch groups: loads current room + its state layers + immediate neighbors cleanly
 const SCENE_PREFETCH = {
   r01: ['r01', 'r01_after', 'r01_transom', 'r01_transom_after', 'r02'],
@@ -140,6 +164,77 @@ export class SceneRenderer {
     this._prefetchedScenes.add(sceneId);
     const list = SCENE_PREFETCH[sceneId] || [sceneId];
     list.forEach((k) => this._ensureImage(k));
+  }
+
+  _loadImagePromise(key, timeoutMs = 12000) {
+    const img = this._ensureImage(key);
+    if (!img) return Promise.resolve();
+    if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      const timer = setTimeout(finish, timeoutMs);
+      const onReady = () => {
+        clearTimeout(timer);
+        if (typeof img.decode === 'function') {
+          img.decode().catch(() => {}).finally(finish);
+        } else {
+          finish();
+        }
+      };
+      img.addEventListener('load', onReady, { once: true });
+      img.addEventListener('error', () => { clearTimeout(timer); finish(); }, { once: true });
+    });
+  }
+
+  isActLoaded(actKey) {
+    const keys = ACT_ASSETS[actKey] || [];
+    return keys.every((k) => {
+      const img = this.images[k];
+      return img && img.complete && img.naturalWidth > 0;
+    });
+  }
+
+  async preloadActAssets(actKey, { extraTasks = [], onProgress } = {}) {
+    const keys = ACT_ASSETS[actKey] || [];
+    const total = keys.length + extraTasks.length;
+    let completed = 0;
+
+    const tick = () => {
+      completed++;
+      if (onProgress) onProgress(completed, total);
+    };
+
+    if (onProgress) onProgress(0, total);
+
+    // Run extra async tasks (e.g., BGM preload) in parallel
+    const extraPromises = extraTasks.map((fn) =>
+      Promise.resolve().then(fn).catch(() => {}).finally(tick)
+    );
+
+    // Load images with bounded concurrency (6 at a time) for smooth mobile bandwidth utilization
+    const queue = [...keys];
+    const workers = Array.from({ length: Math.min(6, queue.length) }, async () => {
+      while (queue.length > 0) {
+        const key = queue.shift();
+        await this._loadImagePromise(key);
+        tick();
+      }
+    });
+
+    await Promise.all([...workers, ...extraPromises]);
+  }
+
+  prefetchActInBackground(actKey) {
+    const keys = ACT_ASSETS[actKey] || [];
+    if (keys.length === 0 || this.isActLoaded(actKey)) return;
+    setTimeout(() => {
+      keys.forEach((k) => this._ensureImage(k));
+    }, 1800);
   }
 
   resize() {
