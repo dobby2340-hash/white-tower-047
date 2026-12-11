@@ -2274,7 +2274,7 @@ function renderEndingComic(
       imgEls[idx].alt = p.tag;
     }
     if (capEls[idx]) {
-      capEls[idx].innerHTML = `<span class="slash-cap-kicker">0${idx + 1} // ${p.tag}</span>${p.caption}`;
+      capEls[idx].innerHTML = `<span class="slash-cap-kicker">${p.tag}</span>${p.caption}`;
       capEls[idx].classList.remove('cap-visible');
     }
     if (panelEls[idx]) panelEls[idx].classList.remove('revealed');
