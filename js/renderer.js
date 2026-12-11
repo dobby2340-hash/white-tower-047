@@ -8,59 +8,59 @@ export const LOGICAL_W = 540;
 export const LOGICAL_H = 960;
 
 const SCENE_IMAGES = {
-  r01: 'assets/scenes/r01_ward307.jpg',
-  r01_after: 'assets/scenes/r01_ward307_after.jpg',
-  r01_transom: 'assets/scenes/r01_transom.jpg?v=2',
-  r01_transom_after: 'assets/scenes/r01_transom_after.jpg',
-  r02: 'assets/scenes/r02_corridor.jpg',
-  r02_locker: 'assets/scenes/r02_locker.jpg',
-  r03: 'assets/scenes/r03_ward308.jpg',
-  r03_after: 'assets/scenes/r03_ward308_after.jpg',
-  r03_drawer: 'assets/scenes/r03_drawer_full.jpg',
-  r03_drawer_empty: 'assets/scenes/r03_drawer_empty.jpg',
-  r04: 'assets/scenes/r04_nurse_station.jpg',
-  r04_after: 'assets/scenes/r04_nurse_station_after.jpg',
-  r04_drawer: 'assets/scenes/r04_drawer_full.jpg',
-  r04_drawer_empty: 'assets/scenes/r04_drawer_empty.jpg',
+  r01: 'assets/scenes/r01_ward307.webp',
+  r01_after: 'assets/scenes/r01_ward307_after.webp',
+  r01_transom: 'assets/scenes/r01_transom.webp',
+  r01_transom_after: 'assets/scenes/r01_transom_after.webp',
+  r02: 'assets/scenes/r02_corridor.webp',
+  r02_locker: 'assets/scenes/r02_locker.webp',
+  r03: 'assets/scenes/r03_ward308.webp',
+  r03_after: 'assets/scenes/r03_ward308_after.webp',
+  r03_drawer: 'assets/scenes/r03_drawer_full.webp',
+  r03_drawer_empty: 'assets/scenes/r03_drawer_empty.webp',
+  r04: 'assets/scenes/r04_nurse_station.webp',
+  r04_after: 'assets/scenes/r04_nurse_station_after.webp',
+  r04_drawer: 'assets/scenes/r04_drawer_full.webp',
+  r04_drawer_empty: 'assets/scenes/r04_drawer_empty.webp',
   // Act 2 Assets
-  r05: 'assets/scenes/r05_lobby2f.jpg',
-  r06: 'assets/scenes/r06_pharmacy.jpg',
-  r06_after: 'assets/scenes/r06_pharmacy_after.jpg',
-  r06_cabinet: 'assets/scenes/r06_cabinet_full.jpg',
-  r06_cabinet_empty: 'assets/scenes/r06_cabinet_empty.jpg',
-  r08: 'assets/scenes/r08_xray.jpg',
-  r08_after: 'assets/scenes/r08_xray_after.jpg',
-  r08_archive: 'assets/scenes/r08_archive_full.jpg',
-  r08_archive_empty: 'assets/scenes/r08_archive_empty.jpg',
-  r09: 'assets/scenes/r09_power.jpg',
-  r07: 'assets/scenes/r07_lab.jpg',
-  r07_after: 'assets/scenes/r07_lab_after.jpg',
-  // Act 3 Assets (v2 fixed visual continuity!)
-  r10_hall: 'assets/scenes/r10_hall.jpg',
-  r10_hall_after: 'assets/scenes/r10_hall_after.jpg',
-  r10_hall_guard_grab: 'assets/scenes/r10_hall_guard_grab.jpg',
-  r10_hall_guard_drink: 'assets/scenes/r10_hall_guard_drink.jpg',
-  r10_hall_guard_collapse: 'assets/scenes/r10_hall_guard_collapse.jpg',
-  r10_lift_plate: 'assets/scenes/r10_lift_plate.jpg?v=2',
-  r10: 'assets/scenes/r10_security.jpg?v=2',
-  r10_after: 'assets/scenes/r10_security_after.jpg?v=2',
-  r11: 'assets/scenes/r11_director.jpg',
-  r11_after: 'assets/scenes/r11_director_after.jpg',
-  r11_safe: 'assets/scenes/r11_safe_full.jpg',
-  r11_safe_empty: 'assets/scenes/r11_safe_empty.jpg',
-  r11_painting_view: 'assets/scenes/r11_painting_normal.jpg',
-  r11_painting_red: 'assets/scenes/r11_painting_red.jpg?v=3',
-  r11_desk_view: 'assets/scenes/r11_desk_closeup.jpg?v=2',
+  r05: 'assets/scenes/r05_lobby2f.webp',
+  r06: 'assets/scenes/r06_pharmacy.webp',
+  r06_after: 'assets/scenes/r06_pharmacy_after.webp',
+  r06_cabinet: 'assets/scenes/r06_cabinet_full.webp',
+  r06_cabinet_empty: 'assets/scenes/r06_cabinet_empty.webp',
+  r08: 'assets/scenes/r08_xray.webp',
+  r08_after: 'assets/scenes/r08_xray_after.webp',
+  r08_archive: 'assets/scenes/r08_archive_full.webp',
+  r08_archive_empty: 'assets/scenes/r08_archive_empty.webp',
+  r09: 'assets/scenes/r09_power.webp',
+  r07: 'assets/scenes/r07_lab.webp',
+  r07_after: 'assets/scenes/r07_lab_after.webp',
+  // Act 3 Assets
+  r10_hall: 'assets/scenes/r10_hall.webp',
+  r10_hall_after: 'assets/scenes/r10_hall_after.webp',
+  r10_hall_guard_grab: 'assets/scenes/r10_hall_guard_grab.webp',
+  r10_hall_guard_drink: 'assets/scenes/r10_hall_guard_drink.webp',
+  r10_hall_guard_collapse: 'assets/scenes/r10_hall_guard_collapse.webp',
+  r10_lift_plate: 'assets/scenes/r10_lift_plate.webp',
+  r10: 'assets/scenes/r10_security.webp',
+  r10_after: 'assets/scenes/r10_security_after.webp',
+  r11: 'assets/scenes/r11_director.webp',
+  r11_after: 'assets/scenes/r11_director_after.webp',
+  r11_safe: 'assets/scenes/r11_safe_full.webp',
+  r11_safe_empty: 'assets/scenes/r11_safe_empty.webp',
+  r11_painting_view: 'assets/scenes/r11_painting_normal.webp',
+  r11_painting_red: 'assets/scenes/r11_painting_red.webp',
+  r11_desk_view: 'assets/scenes/r11_desk_closeup.webp',
   // Act 4 Assets
-  r12: 'assets/scenes/r12_b1_tunnel.jpg',
-  r12_after: 'assets/scenes/r12_b1_tunnel_after.jpg',
-  r13: 'assets/scenes/r13_operating_room.jpg',
-  r13_red: 'assets/scenes/r13_operating_room_red.jpg',
-  r13_unlocked: 'assets/scenes/r13_operating_room_unlocked.jpg',
-  r13_cryo: 'assets/scenes/r13_cryo_closeup.jpg',
-  r13_cryo_empty: 'assets/scenes/r13_cryo_closeup_empty.jpg',
-  r14: 'assets/scenes/r14_dock.jpg',
-  r14_open: 'assets/scenes/r14_dock_open.jpg'
+  r12: 'assets/scenes/r12_b1_tunnel.webp',
+  r12_after: 'assets/scenes/r12_b1_tunnel_after.webp',
+  r13: 'assets/scenes/r13_operating_room.webp',
+  r13_red: 'assets/scenes/r13_operating_room_red.webp',
+  r13_unlocked: 'assets/scenes/r13_operating_room_unlocked.webp',
+  r13_cryo: 'assets/scenes/r13_cryo_closeup.webp',
+  r13_cryo_empty: 'assets/scenes/r13_cryo_closeup_empty.webp',
+  r14: 'assets/scenes/r14_dock.webp',
+  r14_open: 'assets/scenes/r14_dock_open.webp'
 };
 
 // Backlit atmospheric dust motes
@@ -141,19 +141,42 @@ export class SceneRenderer {
     this.filterAnimStart = 0;
     this.viewTransform = { scale: 1, offsetX: 0, offsetY: 0, cssW: 390, cssH: 844, dpr: 1 };
     this.images = {};
+    this._imageState = {};
+    this._lastAttempt = {};
     this._prefetchedScenes = new Set();
     this._scratch = document.createElement('canvas');
     this._scratchCtx = this._scratch.getContext('2d');
-    // Warm up opening room immediately without blocking mobile bandwidth
+    // Warm up opening room immediately (only ~140 KB WebP!)
     this._ensureImage('r01');
-    this._ensureImage('r01_after');
   }
 
-  _ensureImage(key) {
-    if (!key || this.images[key] || !SCENE_IMAGES[key]) return this.images[key];
+  _ensureImage(key, retryCount = 0) {
+    if (!key || !SCENE_IMAGES[key]) return null;
+    const existing = this.images[key];
+    const st = this._imageState[key];
+    if (existing && (st === 'loaded' || (st === 'loading' && retryCount === 0))) {
+      return existing;
+    }
+    const now = Date.now();
+    if (retryCount === 0 && st === 'error' && now - (this._lastAttempt[key] || 0) < 4000) {
+      return existing;
+    }
+    this._lastAttempt[key] = now;
     const img = new Image();
     img.decoding = 'async';
-    img.src = SCENE_IMAGES[key];
+    this._imageState[key] = 'loading';
+    img.addEventListener('load', () => {
+      if (img.naturalWidth > 0) {
+        this._imageState[key] = 'loaded';
+      } else {
+        this._imageState[key] = 'error';
+      }
+    }, { once: true });
+    img.addEventListener('error', () => {
+      this._imageState[key] = 'error';
+    }, { once: true });
+    const base = SCENE_IMAGES[key];
+    img.src = retryCount > 0 ? `${base}${base.includes('?') ? '&' : '?'}r=${retryCount}_${Date.now()}` : base;
     this.images[key] = img;
     return img;
   }
@@ -166,29 +189,44 @@ export class SceneRenderer {
     list.forEach((k) => this._ensureImage(k));
   }
 
-  _loadImagePromise(key, timeoutMs = 12000) {
-    const img = this._ensureImage(key);
-    if (!img) return Promise.resolve();
-    if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-    return new Promise((resolve) => {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
-        resolve();
-      };
-      const timer = setTimeout(finish, timeoutMs);
-      const onReady = () => {
-        clearTimeout(timer);
-        if (typeof img.decode === 'function') {
-          img.decode().catch(() => {}).finally(finish);
-        } else {
-          finish();
-        }
-      };
-      img.addEventListener('load', onReady, { once: true });
-      img.addEventListener('error', () => { clearTimeout(timer); finish(); }, { once: true });
-    });
+  async _loadImagePromise(key, maxAttempts = 3, perAttemptMs = 22000) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const img = this._ensureImage(key, attempt);
+      if (!img) return false;
+      if (img.complete && img.naturalWidth > 0) {
+        this._imageState[key] = 'loaded';
+        return true;
+      }
+
+      const ok = await new Promise((resolve) => {
+        let settled = false;
+        const done = (val) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(val);
+        };
+        const timer = setTimeout(() => {
+          this._imageState[key] = 'error';
+          done(false);
+        }, perAttemptMs);
+
+        img.addEventListener('load', () => {
+          const valid = img.naturalWidth > 0;
+          this._imageState[key] = valid ? 'loaded' : 'error';
+          done(valid);
+        }, { once: true });
+        img.addEventListener('error', () => {
+          this._imageState[key] = 'error';
+          done(false);
+        }, { once: true });
+      });
+
+      if (ok) return true;
+      // Short backoff before retry
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    return false;
   }
 
   isActLoaded(actKey) {
@@ -199,10 +237,11 @@ export class SceneRenderer {
     });
   }
 
-  async preloadActAssets(actKey, { extraTasks = [], onProgress } = {}) {
+  async preloadActAssets(actKey, { onProgress } = {}) {
     const keys = ACT_ASSETS[actKey] || [];
-    const total = keys.length + extraTasks.length;
+    const total = keys.length;
     let completed = 0;
+    let entryReady = false;
 
     const tick = () => {
       completed++;
@@ -210,31 +249,35 @@ export class SceneRenderer {
     };
 
     if (onProgress) onProgress(0, total);
+    if (total === 0) return { entryReady: true, completed: 0, total: 0 };
 
-    // Run extra async tasks (e.g., BGM preload) in parallel
-    const extraPromises = extraTasks.map((fn) =>
-      Promise.resolve().then(fn).catch(() => {}).finally(tick)
-    );
+    // Step 1: Load the Act's entry room FIRST so it NEVER gets starved on slow mobile links!
+    const [entryKey, ...restKeys] = keys;
+    entryReady = await this._loadImagePromise(entryKey, 3, 22000);
+    tick();
 
-    // Load images with bounded concurrency (6 at a time) for smooth mobile bandwidth utilization
-    const queue = [...keys];
-    const workers = Array.from({ length: Math.min(6, queue.length) }, async () => {
+    // Step 2: Load remaining Act scenes with mobile-friendly concurrency = 3
+    const queue = [...restKeys];
+    const workers = Array.from({ length: Math.min(3, queue.length) }, async () => {
       while (queue.length > 0) {
         const key = queue.shift();
-        await this._loadImagePromise(key);
+        await this._loadImagePromise(key, 2, 20000);
         tick();
       }
     });
 
-    await Promise.all([...workers, ...extraPromises]);
+    await Promise.all(workers);
+    return { entryReady, completed, total };
   }
 
   prefetchActInBackground(actKey) {
     const keys = ACT_ASSETS[actKey] || [];
     if (keys.length === 0 || this.isActLoaded(actKey)) return;
-    setTimeout(() => {
-      keys.forEach((k) => this._ensureImage(k));
-    }, 1800);
+    setTimeout(async () => {
+      for (const k of keys) {
+        await this._loadImagePromise(k, 1, 20000);
+      }
+    }, 2200);
   }
 
   resize() {

@@ -156,6 +156,7 @@ const elLoadingScreen = document.getElementById('loading-screen');
 const elLoadTitle = document.getElementById('load-title');
 const elLoadBarFill = document.getElementById('load-bar-fill');
 const elLoadStatus = document.getElementById('load-status');
+const elBtnLoadRetry = document.getElementById('btn-load-retry');
 const elGameShell = document.getElementById('game-shell');
 const elEndScreen = document.getElementById('end-screen');
 const elSceneCanvas = document.getElementById('scene-canvas');
@@ -2221,28 +2222,41 @@ const NEXT_ACT_MAP = {
 };
 
 async function runWithActPreload(actKey, { includeBgm = true, forceShow = false } = {}, onReady) {
-  const needShow = forceShow || !renderer.isActLoaded(actKey) || (includeBgm && !sound.bgmAudioBuffer);
+  const needShow = forceShow || !renderer.isActLoaded(actKey);
+  if (includeBgm) {
+    // Fire BGM download + Web Audio playback in background without blocking scene render!
+    sound.playBgm();
+  }
+
   if (needShow && elLoadingScreen) {
     elTitleScreen.classList.add('hidden');
     elEndScreen.classList.add('hidden');
     elLoadingScreen.classList.remove('hidden');
+    if (elBtnLoadRetry) elBtnLoadRetry.classList.add('hidden');
     elLoadTitle.textContent = ACT_LABELS[actKey] || '现场档案调取中';
-    elLoadBarFill.style.width = '4%';
-    elLoadStatus.textContent = '正在下载高清场景与配乐 · 0%';
+    elLoadBarFill.style.width = '5%';
+    elLoadStatus.textContent = '正在优先载入首帧场景 · 0%';
 
-    const extraTasks = includeBgm ? [() => sound.preloadBgm()] : [];
-    await renderer.preloadActAssets(actKey, {
-      extraTasks,
+    const res = await renderer.preloadActAssets(actKey, {
       onProgress: (done, total) => {
         const pct = total > 0 ? Math.round((done / total) * 100) : 100;
-        elLoadBarFill.style.width = `${Math.max(4, pct)}%`;
-        elLoadStatus.textContent = `已加载档案 ${done} / ${total}（${pct}%）`;
+        elLoadBarFill.style.width = `${Math.max(5, pct)}%`;
+        elLoadStatus.textContent = `已加载高清档案 ${done} / ${total}（${pct}%）`;
       }
     });
 
+    if (!res.entryReady) {
+      elLoadStatus.textContent = '当前网络连接超时，首帧画面尚未到达';
+      if (elBtnLoadRetry) {
+        elBtnLoadRetry.classList.remove('hidden');
+        elBtnLoadRetry.onclick = () => runWithActPreload(actKey, { includeBgm, forceShow: true }, onReady);
+      }
+      return;
+    }
+
     elLoadBarFill.style.width = '100%';
     elLoadStatus.textContent = '全部档案就绪 · 100%';
-    await new Promise((r) => setTimeout(r, 180));
+    await new Promise((r) => setTimeout(r, 150));
     elLoadingScreen.classList.add('hidden');
   }
 
@@ -2830,5 +2844,6 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Boot title ECG
+// Boot title ECG & silently prefetch BGM ArrayBuffer on Title Screen for instant audio start
 startTitleEcg();
+sound.preloadBgm();
